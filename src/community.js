@@ -479,10 +479,11 @@
       return;
     }
 
-    const star = target.closest("[data-star]");
+    const star = target.closest("#communityModal .star-rating [data-star]");
     if (star) {
       selectedRating = Number(star.dataset.star);
-      updateStars(star.closest(".star-rating").parentElement, selectedRating);
+      const ratingGroup = star.closest(".star-rating");
+      if (ratingGroup) updateStars(ratingGroup.parentElement, selectedRating);
       return;
     }
 
