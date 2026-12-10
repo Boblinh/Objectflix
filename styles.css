@@ -1896,6 +1896,22 @@ h1 {
   color: var(--text);
 }
 
+.assistant-voice {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: 150ms;
+}
+
+.assistant-voice:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
 .assistant-banner {
   display: flex;
   align-items: center;

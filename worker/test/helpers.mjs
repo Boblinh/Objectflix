@@ -6,6 +6,10 @@ import { account, createVerifiedSession } from '../src/membership/identity.js';
 import { movieNights, movieNightAdmin } from '../src/membership/movie-nights.js';
 import { stripeWebhooks } from '../src/membership/webhooks.js';
 import { azureAI } from '../src/azure_api.js';
+import { oaakAI } from '../src/oaak_api.js';
+import { voiceAI } from '../src/voice_api.js';
+import { workersAI } from '../src/workers_ai_api.js';
+import { nvidiaAI } from '../src/nvidia_api.js';
 import { profiles } from '../src/profiles_api.js';
 import { subtitleWorkshop } from '../src/subtitle_workshop.js';
 
@@ -68,6 +72,10 @@ export const app = new Hono()
   .route('/api/membership', membership).route('/api/account', account)
   .route('/api/movie-nights', movieNights).route('/api/movie-night-admin', movieNightAdmin)
   .route('/api/stripe/webhook', stripeWebhooks).route('/api/ai', azureAI)
+  .route('/api/ai/oaak', oaakAI)
+  .route('/api/ai/voice', voiceAI)
+  .route('/api/ai/workers-ai', workersAI)
+  .route('/api/ai/nvidia', nvidiaAI)
   .route('/api/profiles', profiles).route('/api/subtitle-workshop', subtitleWorkshop);
 
 // Inserts a verified Google fixture and returns its bearer token alongside the stored user row.

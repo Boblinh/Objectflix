@@ -1,6 +1,39 @@
 
 
 
+// OAAK is server-side only: the key lives in a Cloudflare Worker secret.
+// Its model catalogue lives in ./oaak-models.js, shared with the backend.
+const OAAK_PROVIDER = Object.freeze({
+  id: "oaak",
+  name: "One AI API Key",
+  protocol: "oaak-chat",
+  serverSide: true,
+  keySource: "worker-secret",
+  endpoint: "/api/ai/oaak/chat",
+  modelsEndpoint: "/api/ai/oaak/models",
+  catalogueModule: "./oaak-models.js",
+});
+
+// Cloudflare Workers AI is server-side through the Worker's AI binding; no external key.
+const WORKERS_AI_PROVIDER = Object.freeze({
+  id: "workers-ai",
+  name: "Cloudflare Workers AI",
+  protocol: "workers-ai",
+  serverSide: true,
+  endpoint: "/api/ai/workers-ai/chat",
+  modelsEndpoint: "/api/ai/workers-ai/models",
+});
+
+// NVIDIA NIM is server-side; the Worker owns the key and the model selection.
+const NVIDIA_PROVIDER = Object.freeze({
+  id: "nvidia",
+  name: "NVIDIA NIM",
+  protocol: "nvidia-chat",
+  serverSide: true,
+  endpoint: "/api/ai/nvidia/chat",
+  modelsEndpoint: "/api/ai/nvidia/models",
+});
+
 window.OBJECTFLIX_CONFIG = Object.freeze({
   
   apiBaseUrl: window.__OBJECTFLIX_ENV__?.OBJECTFLIX_API_BASE_URL || "https://objectflix-api.boblinh.workers.dev",
@@ -87,6 +120,11 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite"
     ]),
+    // OAAK is server-side only: the key lives in a Cloudflare Worker secret.
+    // Its model catalogue lives in ./oaak-models.js, shared with the backend.
+    oaak: OAAK_PROVIDER,
+    workersAI: WORKERS_AI_PROVIDER,
+    nvidia: NVIDIA_PROVIDER,
     
     
     
@@ -156,6 +194,12 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
           "open-mistral-nemo",
         ]),
       }),
+      // Server-side OAAK provider; no client key. Models come from ./oaak-models.js.
+      OAAK_PROVIDER,
+      // Server-side Workers AI; model selected in the Worker, no client key.
+      WORKERS_AI_PROVIDER,
+      // Server-side NVIDIA NIM; model selected in the Worker, no client key.
+      NVIDIA_PROVIDER,
     ]),
   }),
 

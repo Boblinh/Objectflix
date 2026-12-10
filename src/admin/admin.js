@@ -1807,7 +1807,14 @@
         </div>
       </div>
 
+      <div class="admin-card" id="oaakModelsCard"></div>
+      <div class="admin-card" id="workersAICard"></div>
+      <div class="admin-card" id="nvidiaCard"></div>
+
       ${(CONFIG.ai?.fallbacks || []).map((fb) => {
+        if (fb.id === "oaak") return ""; // rendered in the dedicated server-side OAAK card
+        if (fb.id === "workers-ai") return ""; // rendered in the dedicated server-side Workers AI card
+        if (fb.id === "nvidia") return ""; // rendered in the dedicated server-side NVIDIA card
         const env = window.__OBJECTFLIX_ENV__ || {};
         const envKeys = (env[fb.envKey] || '').split(',').map((k) => k.trim()).filter(Boolean);
         let storedKeys = [];
@@ -1851,6 +1858,9 @@
         </div>`;
       }).join("")}
     `;
+    loadOaakModelCard();
+    loadWorkersAICard();
+    loadNVIDIACard();
   }
 
   // Clamps and saves the assistant's conversation length, then refreshes its settings view.
@@ -1933,6 +1943,105 @@
     renderAssistants($("#viewAssistants"));
     const status = $("#assistantSettingsStatus");
     if (status) status.textContent = "All API keys cleared.";
+  }
+
+  // Renders the server-side OAAK provider: grouped model picker, capability notes, key availability. No client key.
+  async function loadOaakModelCard() {
+    const host = document.getElementById("oaakModelsCard");
+    if (!host) return;
+    const oaak = CONFIG.ai?.oaak || {};
+    try {
+      const { OAAK_MODELS, groupOaakModels, getSelectedOaakModel, setSelectedOaakModel } = await import("../oaak-models.js");
+      const selected = getSelectedOaakModel();
+      let available = null; let configured = null; let availableError = null;
+      const session = window.OBJECTFLIX_MEMBERSHIP?.session?.();
+      if (session) {
+        try {
+          const res = await fetch(`${CONFIG.apiBaseUrl}${oaak.modelsEndpoint}`, { headers: { Authorization: `Bearer ${session.accessToken}` } });
+          const data = await res.json();
+          if (data && data.success) {
+            available = Array.isArray(data.available) ? data.available : null;
+            configured = data.configured;
+            availableError = data.code || null;
+          }
+        } catch { availableError = "oaak_models_unavailable"; }
+      }
+      const groups = groupOaakModels();
+      const isAvailable = (model) => (available ? available.includes(model.id) : null);
+      const opt = (model) => `<option value="${esc(model.id)}" ${model.id === selected ? "selected" : ""}>${esc(model.name)}${isAvailable(model) === false ? " — unavailable" : ""}</option>`;
+      const options = [...groups.entries()].map(([provider, models]) => `<optgroup label="${esc(provider)}">${models.map(opt).join("")}</optgroup>`).join("");
+      const chosen = OAAK_MODELS.find((model) => model.id === selected) || null;
+      host.innerHTML = `
+        <div class="admin-card__title">One AI API Key (OAAK)</div>
+        <p class="admin-field-hint">Server-side provider. The key is a Cloudflare Worker secret named <code>OAAK_API_KEY</code>, never stored in this browser.</p>
+        <div class="kv-list">
+          <div class="kv-list__row"><span class="kv-list__key">Provider</span><span class="kv-list__value">One AI API Key</span></div>
+          <div class="kv-list__row"><span class="kv-list__key">Configured</span><span class="kv-list__value">${configured === null ? "unknown" : (configured ? "yes" : "no")}</span></div>
+          <div class="kv-list__row"><span class="kv-list__key">Account models</span><span class="kv-list__value">${available === null ? "unverified" : `${available.length} available`}</span></div>
+        </div>
+        ${configured === false ? `<p class="admin-field-hint" style="margin-top:12px">Add <code>OAAK_API_KEY</code> as a Worker secret to enable this provider. No key is entered here.</p>` : ""}
+        ${availableError ? `<p class="admin-field-hint" style="margin-top:12px">Model list could not be checked (${esc(availableError)}); availability below may be incomplete.</p>` : ""}
+        <div class="admin-form" style="margin-top:12px">
+          <div class="admin-form-row">
+            <label class="admin-label" for="oaakModelSelect">Model</label>
+            <select class="admin-select" id="oaakModelSelect">${options}</select>
+          </div>
+          <p class="admin-field-hint" id="oaakModelDetail">${esc(chosen ? `${chosen.use}. ${chosen.description}` : "")}</p>
+        </div>`;
+      const select = document.getElementById("oaakModelSelect");
+      select?.addEventListener("change", () => {
+        try { setSelectedOaakModel(select.value); } catch {}
+        const model = OAAK_MODELS.find((entry) => entry.id === select.value);
+        const detail = document.getElementById("oaakModelDetail");
+        if (detail) detail.textContent = model ? `${model.use}. ${model.description}` : "";
+      });
+    } catch {
+      host.innerHTML = `<div class="admin-card__title">One AI API Key (OAAK)</div><p class="admin-field-hint">Could not load the OAAK model catalogue.</p>`;
+    }
+  }
+
+  // Shows the server-selected Workers AI model; no client key or model choice.
+  async function loadWorkersAICard() {
+    const host = document.getElementById("workersAICard");
+    if (!host) return;
+    const provider = CONFIG.ai?.workersAI || {};
+    host.innerHTML = `<div class="admin-card__title">Cloudflare Workers AI</div><p class="admin-field-hint">Server-side AI binding. No API key or model choice in the browser.</p>`;
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session?.();
+    if (!session) return;
+    try {
+      const res = await fetch(`${CONFIG.apiBaseUrl}${provider.modelsEndpoint}`, { headers: { Authorization: `Bearer ${session.accessToken}` } });
+      const data = await res.json();
+      if (!res.ok || !data.success) return;
+      const kv = document.createElement("div");
+      kv.className = "kv-list";
+      kv.innerHTML = `
+        <div class="kv-list__row"><span class="kv-list__key">Configured</span><span class="kv-list__value">${data.configured ? "yes" : "no"}</span></div>
+        <div class="kv-list__row"><span class="kv-list__key">Model</span><span class="kv-list__value" style="font-family:monospace;font-size:0.8rem">${esc(data.model || "")}</span></div>`;
+      host.appendChild(kv);
+    } catch {}
+  }
+
+  // Shows the server-selected NVIDIA NIM model and the key's available models. No client key.
+  async function loadNVIDIACard() {
+    const host = document.getElementById("nvidiaCard");
+    if (!host) return;
+    const provider = CONFIG.ai?.nvidia || {};
+    host.innerHTML = `<div class="admin-card__title">NVIDIA NIM</div><p class="admin-field-hint">Server-side OpenAI-compatible provider. The key and model stay in the Worker.</p>`;
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session?.();
+    if (!session) return;
+    try {
+      const res = await fetch(`${CONFIG.apiBaseUrl}${provider.modelsEndpoint}`, { headers: { Authorization: `Bearer ${session.accessToken}` } });
+      const data = await res.json();
+      if (!res.ok || !data.success) return;
+      const kv = document.createElement("div");
+      kv.className = "kv-list";
+      const available = Array.isArray(data.available) ? data.available : [];
+      kv.innerHTML = `
+        <div class="kv-list__row"><span class="kv-list__key">Configured</span><span class="kv-list__value">${data.configured ? "yes" : "no"}</span></div>
+        <div class="kv-list__row"><span class="kv-list__key">Model</span><span class="kv-list__value" style="font-family:monospace;font-size:0.8rem">${esc(data.model || "")}</span></div>
+        <div class="kv-list__row"><span class="kv-list__key">Available</span><span class="kv-list__value">${available.length ? `${available.length} models` : (data.code ? "unavailable" : "unknown")}</span></div>`;
+      host.appendChild(kv);
+    } catch {}
   }
 
   // Adds a non-duplicate API key for the selected fallback provider.

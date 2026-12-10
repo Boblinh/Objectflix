@@ -231,15 +231,15 @@
     const isHome = state.currentView === 'home';
     const activeItems = getHomeItemsForView(state.currentView).filter((item) => state.homeFilter === 'All' || item.genres.includes(state.homeFilter));
     const headings = {
-      home: ['YOUR DAILY DOSE OF OBJECT ENERGY', 'Find your happy place.', 'Familiar faces. Unexpected adventures. A little something just for you.'],
-      shows: ['A WHOLE UNIVERSE TO EXPLORE', "The gang's all here.", 'From the very first challenge to your next favorite universe.'],
-      movies: ['MAKE IT A MOVIE NIGHT', 'Big stories. One sitting.', 'Get comfy. Your next feature-length adventure belongs right here.'],
-      originals: ['A LITTLE SOMETHING DIFFERENT', 'Only in this little universe.', 'Meet the stories in the Objectflix Originals collection.'],
-      'my-list': ['THE GOOD STUFF, SAVED FOR LATER', 'Your own little universe.', `${getHomeItemsForView('my-list').length} saved favorites. Ready whenever you are.`],
-      history: ['THE STORIES YOU HAVE BEEN LIVING', 'A little trip down memory lane.', 'Your viewing history on this device. Pick up a familiar story.'],
+      home: ['For you', 'Find your next favorite', 'Object shows picked for this profile'],
+      shows: ['Library', 'The gang is all here', 'Every object show in the clubhouse'],
+      movies: ['Movies', 'Big stories, one sitting', 'Feature-length adventures to get comfy with'],
+      originals: ['Originals', 'Only on Objectflix', 'Stories from the Objectflix Originals collection'],
+      'my-list': ['My list', 'Your saved shows', `${getHomeItemsForView('my-list').length} saved titles, ready when you are`],
+      history: ['Watch history', 'Pick up where you left off', 'Your viewing history on this device'],
     };
     const [eyebrow, title, subtitle] = headings[state.currentView] || headings.home;
-    const heading = `<div class="browse-heading"><div><p class="eyebrow">${eyebrow}</p><h1 tabindex="-1" id="browseViewTitle">${title}</h1><p>${subtitle}</p></div><span class="happy-stamp" aria-hidden="true">GOOD SHOWS<br /><span>good mood.</span>✳</span></div>`;
+    const heading = `<div class="browse-heading"><div><p class="eyebrow">${eyebrow}</p><h1 tabindex="-1" id="browseViewTitle">${title}</h1><p>${subtitle}</p></div></div>`;
     const filters = `<div class="discovery-filters"><span>Your kind of fun</span><div class="filter-row" role="group" aria-label="Filter shows by genre">${['All', 'Comedy', 'Adventure', 'Family', 'Sci-Fi'].map((filter) => `<button class="filter-chip ${state.homeFilter === filter ? 'is-active' : ''}" type="button" data-home-filter="${filter}" aria-pressed="${state.homeFilter === filter}">${filter === 'All' ? `${icon('grid')} Everything` : filter}</button>`).join('')}</div><span class="discovery-filters__count">${activeItems.length} titles to explore</span></div>`;
 
     if (!isHome) {
@@ -270,11 +270,11 @@
       ${isHome ? renderDiscoveryConcierge() : ''}
       ${renderSpotlight()}
       ${filters}
-      ${continueItems.length ? renderRow({ key: 'continue', title: 'Right where you left the fun', description: 'Your next episode is calling.', items: continueItems }) : ''}
-      ${available.length ? renderRow({ key: 'shows', title: 'Meet your next obsession', description: 'A few wonderfully weird worlds to get lost in.', items: available }) : ''}
+      ${continueItems.length ? renderRow({ key: 'continue', title: 'Continue watching', description: 'Pick up your next episode', items: continueItems }) : ''}
+      ${available.length ? renderRow({ key: 'shows', title: 'Popular in the clubhouse', description: 'Object shows to get lost in', items: available }) : ''}
       ${!activeItems.length ? renderEmptyView() : ''}
-      <section class="discovery-banner" aria-label="Discover a random show"><span class="discovery-banner__doodle" aria-hidden="true">✳</span><div><p class="eyebrow">LET A LITTLE CHAOS DECIDE</p><h2>Your next favorite might surprise you.</h2><p>One click. A whole new rabbit hole.</p></div><button class="button button--ink" type="button" data-action="surprise">${icon('shuffle')} Pick something for me</button></section>
-      ${upcoming.length ? renderRow({ key: 'upcoming', title: 'Good things on the horizon', description: 'A sneak peek at the stories making their way here.', items: upcoming }) : ''}
+      <section class="discovery-banner" aria-label="Discover a random show"><div><p class="eyebrow">Surprise me</p><h2>Let the clubhouse pick</h2><p>One click, one random title from the library.</p></div><button class="button button--ink" type="button" data-action="surprise">${icon('shuffle')} Pick a show</button></section>
+      ${upcoming.length ? renderRow({ key: 'upcoming', title: 'Coming soon', description: 'A peek at what’s on the way', items: upcoming }) : ''}
       <div class="clubhouse-note"><span aria-hidden="true">♡</span><p>Every good clubhouse grows together. <button type="button" data-community-action="request-show">Tell us what you'd love to watch.</button></p>${icon('arrow-up-right')}</div>
     `;
   }
@@ -286,7 +286,7 @@
     return `<section class="discovery-concierge" aria-labelledby="discoveryTitle">
       <div class="discovery-concierge__intro">
         <span class="discovery-concierge__spark" aria-hidden="true">✦</span>
-        <div><p class="eyebrow">A LITTLE AI MAGIC</p><h2 id="discoveryTitle">Tell us what you’re in the mood for<span class="brand-dot">.</span></h2><p>Describe the feeling, the chaos level, or how much time you have. We’ll find a real match from the clubhouse.</p></div>
+        <div><p class="eyebrow">Show finder</p><h2 id="discoveryTitle">What are you in the mood for<span class="brand-dot">?</span></h2><p>Describe a feeling, a genre, or how much time you have and we’ll find a match in the clubhouse.</p></div>
       </div>
       <form class="discovery-form" data-discovery-form>
         <label class="sr-only" for="discoveryInput">Describe what you want to watch</label>
@@ -354,14 +354,14 @@
     const inList = state.myList.has(featured.id);
     return `<section class="spotlight spotlight--${state.heroIndex}" aria-label="In the spotlight: ${escapeHTML(displayTitle(featured))}">
       <div class="spotlight__copy">
-        <p class="spotlight__eyebrow">${icon('sun')} A LITTLE SPOTLIGHT</p>
+        <p class="spotlight__eyebrow">${icon('sun')} Featured show</p>
         <h2>${escapeHTML(displayTitle(featured))}</h2>
         <div class="spotlight__meta"><span>${escapeHTML(featured.rating)}</span><span>${escapeHTML(episodeLabel(featured))}</span><span>Animation</span></div>
         <p class="spotlight__description">${escapeHTML(featured.description)}</p>
         <div class="button-row"><button class="button button--ink" type="button" data-action="${releasedEpisodes(featured).length ? 'play' : 'details'}" data-id="${escapeHTML(featured.id)}">${icon('play')} ${releasedEpisodes(featured).length ? 'Let’s watch' : 'Meet the show'}</button><button class="button button--outline" type="button" data-action="details" data-id="${escapeHTML(featured.id)}">Meet the show ${icon('arrow-up-right')}</button><button class="save-button ${inList ? 'is-saved' : ''}" type="button" data-action="toggle-list" data-id="${escapeHTML(featured.id)}" aria-label="${inList ? 'Remove from' : 'Add to'} my list: ${escapeHTML(featured.title)}" aria-pressed="${inList}">${icon(inList ? 'check' : 'bookmark')}</button></div>
         <div class="spotlight__pagination" role="group" aria-label="Choose a featured show">${picks.map((item, index) => `<button class="spotlight-dot ${index === state.heroIndex ? 'is-active' : ''}" type="button" data-featured="${index}" aria-label="Feature ${escapeHTML(displayTitle(item))}" aria-pressed="${index === state.heroIndex}"></button>`).join('')}<span>${String(state.heroIndex + 1).padStart(2, '0')} <span>/</span> ${String(picks.length).padStart(2, '0')}</span></div>
       </div>
-      <div class="spotlight__art"><span class="spotlight__orbit" aria-hidden="true"></span><button class="spotlight__image" type="button" data-action="details" data-id="${escapeHTML(featured.id)}" aria-label="More about ${escapeHTML(displayTitle(featured))}"><img src="${escapeHTML(featured.backdrop)}" alt="${escapeHTML(displayTitle(featured))}" fetchpriority="high" /></button><span class="spotlight__sticker" aria-hidden="true">CERTIFIED<br /><strong>object<br />energy.</strong></span><span class="spotlight__caption" aria-hidden="true">small objects. BIG personalities. ↗</span><span class="spotlight__spark" aria-hidden="true">✳</span></div>
+      <div class="spotlight__art"><button class="spotlight__image" type="button" data-action="details" data-id="${escapeHTML(featured.id)}" aria-label="More about ${escapeHTML(displayTitle(featured))}"><img src="${escapeHTML(featured.backdrop)}" alt="${escapeHTML(displayTitle(featured))}" fetchpriority="high" /></button><span class="spotlight__sticker" aria-hidden="true">CERTIFIED<br /><strong>object<br />energy.</strong></span></div>
     </section>`;
   }
 

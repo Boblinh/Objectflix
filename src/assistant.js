@@ -674,6 +674,104 @@ Accuracy rules (critical):
     return null;
   }
 
+  // Loads the shared OAAK catalogue once; the same file backs the Worker's model validation.
+  let oaakCataloguePromise = null;
+  function loadOaakCatalogue() {
+    if (!oaakCataloguePromise) {
+      oaakCataloguePromise = import('./oaak-models.js').catch((error) => {
+        oaakCataloguePromise = null;
+        throw error;
+      });
+    }
+    return oaakCataloguePromise;
+  }
+
+  // Reads the validated model choice from the shared catalogue helpers.
+  async function selectedOaakModel() {
+    const { getSelectedOaakModel } = await loadOaakCatalogue();
+    return getSelectedOaakModel();
+  }
+
+  // Calls the server-side OAAK route. Errors are surfaced to the user, never swapped for another model.
+  async function tryOAAK(apiMessages, onText, model) {
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session();
+    const { tryOAAK: callOaak } = await import('./oaak-client.js');
+    return await callOaak({
+      apiBaseUrl: window.OBJECTFLIX_CONFIG.apiBaseUrl,
+      accessToken: session?.accessToken,
+      provider: window.OBJECTFLIX_CONFIG?.ai?.oaak,
+      apiMessages,
+      onText,
+      model,
+    });
+  }
+
+  // Calls the server-side Workers AI route. The Worker chooses the model; no client key.
+  async function tryWorkersAI(apiMessages, onText) {
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session();
+    if (!session) throw Object.assign(new Error('Sign in required'), { userMessage: 'Sign in to use Workers AI.' });
+    const provider = window.OBJECTFLIX_CONFIG?.ai?.workersAI;
+    let response;
+    try {
+      response = await fetch(`${window.OBJECTFLIX_CONFIG.apiBaseUrl}${provider.endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` },
+        body: JSON.stringify({ messages: apiMessages.slice(-24), stream: false }),
+        signal: AbortSignal.timeout(95000),
+      });
+    } catch {
+      throw Object.assign(new Error('Workers AI unavailable'), { userMessage: 'Workers AI could not be reached. Try again.' });
+    }
+    if (!response.ok) {
+      let data = null;
+      try { data = await response.json(); } catch {}
+      await response.body?.cancel().catch(() => {});
+      const error = new Error(data?.error || `HTTP ${response.status}`);
+      error.code = data?.code;
+      error.userMessage = data?.error || 'Workers AI could not complete that request.';
+      throw error;
+    }
+    let data;
+    try { data = await response.json(); } catch { throw Object.assign(new Error('Invalid response'), { userMessage: 'Workers AI returned an unreadable response.' }); }
+    const text = typeof data?.outputText === 'string' ? data.outputText : '';
+    if (!text.trim()) throw Object.assign(new Error('Empty response'), { userMessage: 'Workers AI did not finish this response.' });
+    if (onText) onText(text);
+    return text;
+  }
+
+  // Calls the server-side NVIDIA NIM route. The Worker chooses the model; no client key.
+  async function tryNVIDIA(apiMessages, onText) {
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session();
+    if (!session) throw Object.assign(new Error('Sign in required'), { userMessage: 'Sign in to use NVIDIA NIM.' });
+    const provider = window.OBJECTFLIX_CONFIG?.ai?.nvidia;
+    let response;
+    try {
+      response = await fetch(`${window.OBJECTFLIX_CONFIG.apiBaseUrl}${provider.endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` },
+        body: JSON.stringify({ messages: apiMessages.slice(-24), stream: false }),
+        signal: AbortSignal.timeout(95000),
+      });
+    } catch {
+      throw Object.assign(new Error('NVIDIA unavailable'), { userMessage: 'NVIDIA NIM could not be reached. Try again.' });
+    }
+    if (!response.ok) {
+      let data = null;
+      try { data = await response.json(); } catch {}
+      await response.body?.cancel().catch(() => {});
+      const error = new Error(data?.error || `HTTP ${response.status}`);
+      error.code = data?.code;
+      error.userMessage = data?.error || 'NVIDIA NIM could not complete that request.';
+      throw error;
+    }
+    let data;
+    try { data = await response.json(); } catch { throw Object.assign(new Error('Invalid response'), { userMessage: 'NVIDIA NIM returned an unreadable response.' }); }
+    const text = typeof data?.outputText === 'string' ? data.outputText : '';
+    if (!text.trim()) throw Object.assign(new Error('Empty response'), { userMessage: 'NVIDIA NIM did not finish this response.' });
+    if (onText) onText(text);
+    return text;
+  }
+
   // Streams a signed-in user's Azure response and returns its text, or null when unavailable.
   async function tryAzureResponses(apiMessages, onText) {
     const session = window.OBJECTFLIX_MEMBERSHIP?.session();
@@ -694,10 +792,85 @@ Accuracy rules (critical):
     }
   }
 
+  // Guests cannot use AI; restriction is checked before any provider is called.
+  // The active assistant delivers its own voice; no random pick.
+  const GUEST_LOGIN_MESSAGE = {
+    leafy: "Aw, I'd love to chat with you! Right now AI features are only for signed-in members, so I can't reach the models just yet. If you log in, I'll be right here ready to help — you've got this!",
+    firey: "Ha! I can't spark up the AI for guests just yet — AI features are for signed-in members. But hey, log in and I've got your back! Once you're in, nothing can stop us!",
+  };
+
+  // Returns the guest restriction message in the voice of the assistant the user is talking to.
+  function guestRestrictionMessage(voice) {
+    const safeVoice = voice === 'firey' ? 'firey' : 'leafy';
+    return { voice: safeVoice, text: GUEST_LOGIN_MESSAGE[safeVoice] };
+  }
+
+  // Easter eggs, shown in the active assistant's voice at message-count milestones.
+  const EASTER_EGG_COUNTS = Object.freeze([5, 10, 15, 20, 30, 50, 80, 100]);
+  const EASTER_EGG_MESSAGES = Object.freeze({
+    firey: Object.freeze([
+      "5th message! My spark's still going strong. You're built different.",
+      "10 messages in and I haven't short-circuited once. Respect.",
+      "15! We're building a rhythm here. What's next?",
+      "20 messages. My flame's not flickering — I'm locked in with you.",
+      "30! Halfway to a hundred. You keep the energy going.",
+      "50 messages. We're practically a team.",
+      "80! Coming up on a hundred. My circuits are buzzing in the best way.",
+      "100 messages. No short-circuit, no surrender. Let's keep burning.",
+    ]),
+    leafy: Object.freeze([
+      "Five messages in, and I'm right here with you.",
+      "Ten messages. Happy to keep going at your pace.",
+      "Fifteen! Thanks for keeping the conversation going.",
+      "Twenty messages. I'm right here whenever you need me.",
+      "Thirty! You've got a real rhythm going.",
+      "Fifty messages. I'm glad we're talking.",
+      "Eighty! Almost to a hundred. Take your time.",
+      "One hundred messages. Thank you — I'm still here.",
+    ]),
+  });
+
+  // Persisted attempt counter; returns milestone info when an easter egg should appear.
+  const ATTEMPT_COUNT_KEY = 'objectflix_assistant_attempt_count';
+  function getAttemptCount() { try { return Number(localStorage.getItem(ATTEMPT_COUNT_KEY)) || 0; } catch { return 0; } }
+  function setAttemptCount(n) { try { localStorage.setItem(ATTEMPT_COUNT_KEY, String(n)); } catch {} }
+
+  // Increments the persistent attempt count; returns the milestone index if one is hit.
+  function recordAttemptAndMaybeEasterEgg() {
+    const next = getAttemptCount() + 1;
+    setAttemptCount(next);
+    const index = EASTER_EGG_COUNTS.indexOf(next);
+    if (index >= 0) return index; // milestone
+    if (next > 100 && next % 50 === 0) return EASTER_EGG_COUNTS.length - 1; // keep it going after 100 ("etc")
+    return null;
+  }
+
+  // Builds an easter-egg message in the active assistant's voice.
+  function easterEggFor(index, voice) {
+    const list = EASTER_EGG_MESSAGES[voice === 'firey' ? 'firey' : 'leafy'];
+    const safeIndex = Math.max(0, Math.min(index, list.length - 1));
+    return list[safeIndex];
+  }
+
+  // Returns true for guests, signed-out visitors, or anyone without a verified session.
+  function isGuest() {
+    try {
+      const user = JSON.parse(localStorage.getItem('objectflix_current_user') || 'null');
+      if (!user || user.provider === 'guest' || localStorage.getItem('objectflix_guest') === 'true') return true;
+      const verified = window.OBJECTFLIX_MEMBERSHIP?.session();
+      return !verified || !verified.accessToken;
+    } catch { return true; }
+  }
+
   // Builds catalog and conversation context, tries configured AI providers, and returns a reply.
-  async function requestAI(assistantId, message, context, onText) {
+  async function requestAI(assistantId, message, context, onText, options = {}) {
+    // Restrict all AI use for guests; answer in Firey or Leafy voice and never call a provider.
+    if (isGuest()) return guestRestrictionMessage(assistantId).text;
     const allKeys = getAIKeys();
-    const provider = window.OBJECTFLIX_CONFIG?.ai?.provider || 'gemini';
+    // Voice mode forces OAAK; it never silently switches provider.
+    const provider = options.providerOverride || window.OBJECTFLIX_CONFIG?.ai?.provider || 'gemini';
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session();
+    const oaakSelected = provider === 'oaak';
     const models = window.OBJECTFLIX_CONFIG?.ai?.models || [
       "gemini-3.7-flash",
       "gemini-3.6-flash",
@@ -707,8 +880,8 @@ Accuracy rules (critical):
     ];
 
     const configuredFallbacks = window.OBJECTFLIX_CONFIG?.ai?.fallbacks || [];
-    const hasFallback = configuredFallbacks.some((entry) => entry.serverSide ? Boolean(window.OBJECTFLIX_MEMBERSHIP?.session()) : getProviderKeys(entry).length > 0);
-    if (allKeys.length === 0 && !hasFallback) {
+    const hasFallback = oaakSelected ? Boolean(session) : configuredFallbacks.some((entry) => entry.serverSide ? Boolean(session) : getProviderKeys(entry).length > 0);
+    if (!oaakSelected && allKeys.length === 0 && !hasFallback) {
       await new Promise((r) => setTimeout(r, 600));
       return generateFallbackResponse(assistantId, message, context);
     }
@@ -747,6 +920,28 @@ Accuracy rules (critical):
 
     // Calls the primary provider, then eligible configured fallbacks, returning text or null.
     async function callAI(messages) {
+      if (oaakSelected) {
+        const apiMessages = [
+          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+          ...messages.map((m) => ({ role: m.role, content: m.content }))
+        ];
+        const model = await selectedOaakModel();
+        return await tryOAAK(apiMessages, onText, model);
+      }
+      if (provider === 'workers-ai') {
+        const apiMessages = [
+          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+          ...messages.map((m) => ({ role: m.role, content: m.content }))
+        ];
+        return await tryWorkersAI(apiMessages, onText);
+      }
+      if (provider === 'nvidia') {
+        const apiMessages = [
+          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+          ...messages.map((m) => ({ role: m.role, content: m.content }))
+        ];
+        return await tryNVIDIA(apiMessages, onText);
+      }
       if (provider === 'azure') {
         const result = await tryAzureResponses(azureMessages(messages), onText);
         if (result) return result;
@@ -834,6 +1029,52 @@ Accuracy rules (critical):
       const wantsLuna = /\bgpt[\s-]*5\.?6[\s-]*luna\b/i.test(lastUserMsg) || /\bluna\b/i.test(lastUserMsg);
 
       for (const fb of fallbacks) {
+        if (fb.protocol === 'oaak-chat') {
+          // Server-side OAAK fallback. Explicit OAAK selection is handled earlier and never reaches here.
+          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
+          try {
+            const apiMessages = [
+              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+              ...messages.map((m) => ({ role: m.role, content: m.content }))
+            ];
+            const model = await selectedOaakModel();
+            const result = await tryOAAK(apiMessages, onText, model);
+            if (result) return result;
+          } catch (e) {
+            // OAAK failure is logged and we move to the next provider; we never switch OAAK's model.
+            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
+          }
+          continue;
+        }
+        if (fb.protocol === 'workers-ai') {
+          // Server-side Workers AI fallback; the Worker selects the model.
+          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
+          try {
+            const apiMessages = [
+              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+              ...messages.map((m) => ({ role: m.role, content: m.content }))
+            ];
+            const result = await tryWorkersAI(apiMessages, onText);
+            if (result) return result;
+          } catch (e) {
+            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
+          }
+          continue;
+        }
+        if (fb.protocol === 'nvidia-chat') {
+          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
+          try {
+            const apiMessages = [
+              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
+              ...messages.map((m) => ({ role: m.role, content: m.content }))
+            ];
+            const result = await tryNVIDIA(apiMessages, onText);
+            if (result) return result;
+          } catch (e) {
+            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
+          }
+          continue;
+        }
         if (fb.protocol === 'azure-responses') {
           if (provider === 'azure' || wantsLuna) continue;
           const result = await tryAzureResponses(azureMessages(messages), onText);
@@ -978,6 +1219,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
               </button>
             </div>
           </div>
+          <button class="assistant-voice" id="assistantVoiceBtn" type="button" aria-label="Enter fullscreen voice mode">🎙</button>
           <button class="assistant-close" id="assistantCloseBtn" type="button" aria-label="Close assistant">×</button>
         </div>
 
@@ -1103,6 +1345,22 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
       triggerBtn.classList.remove('is-open');
     });
 
+    document.getElementById('assistantVoiceBtn')?.addEventListener('click', () => {
+      import('./voice-mode.js').then((m) => m.openVoiceMode({
+        isGuest,
+        getCurrentAssistant: () => currentAssistant,
+        getAppContext,
+        requestAI,
+        saveState,
+        stripActionTags,
+        renderMessages,
+        histories,
+        escapeHtml,
+        apiBaseUrl: window.OBJECTFLIX_CONFIG.apiBaseUrl,
+        session: () => window.OBJECTFLIX_MEMBERSHIP?.session(),
+      }));
+    });
+
     document.querySelectorAll('.assistant-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const targetAssistant = tab.dataset.assistant;
@@ -1219,7 +1477,22 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
   async function sendUserMessage(text) {
     const requestedAssistant = currentAssistant;
     const history = histories[currentAssistant];
+    const eggIndex = recordAttemptAndMaybeEasterEgg();
+
     history.push({ role: 'user', content: text });
+
+    // Guests can't use AI: the active assistant answers in chat with a login reminder. No provider is called.
+    if (isGuest()) {
+      history.push({ role: 'assistant', content: guestRestrictionMessage(requestedAssistant).text });
+      renderMessages();
+      if (eggIndex !== null) {
+        history.push({ role: 'assistant', content: easterEggFor(eggIndex, requestedAssistant) });
+        renderMessages();
+      }
+      saveState();
+      return;
+    }
+
     renderMessages();
 
     const typingEl = document.getElementById('assistantTyping');
@@ -1256,13 +1529,17 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
       
       const cleanReply = stripActionTags(reply);
       history.push({ role: 'assistant', content: cleanReply });
+      // Milestone easter eggs in the active assistant's voice.
+      if (eggIndex !== null) history.push({ role: 'assistant', content: easterEggFor(eggIndex, requestedAssistant) });
       saveState();
     } catch (err) {
       console.error('Assistant error:', err);
-      const errReply = currentAssistant === 'firey'
+      // OAAK and provider errors carry a user-facing message; never hide it behind a model switch.
+      const errReply = err?.userMessage || (currentAssistant === 'firey'
         ? "Whoa, my spark must have short-circuited! I couldn't process that right now."
-        : "Oh no... something went wrong. Can we try again in a moment?";
+        : "Oh no... something went wrong. Can we try again in a moment?");
       history.push({ role: 'assistant', content: errReply });
+      if (eggIndex !== null) history.push({ role: 'assistant', content: easterEggFor(eggIndex, requestedAssistant) });
     } finally {
       typingEl.classList.add('is-hidden');
       isSending = false;

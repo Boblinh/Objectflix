@@ -20,6 +20,10 @@ import { membership } from "./membership/api.js";
 import { movieNights, movieNightAdmin } from "./membership/movie-nights.js";
 import { stripeWebhooks, processPendingWebhooks } from "./membership/webhooks.js";
 import { azureAI } from "./azure_api.js";
+import { oaakAI } from "./oaak_api.js";
+import { voiceAI } from "./voice_api.js";
+import { workersAI } from "./workers_ai_api.js";
+import { nvidiaAI } from "./nvidia_api.js";
 import { subtitleWorkshop } from "./subtitle_workshop.js";
 
 // Removes the media route prefix and decodes the remaining object key.
@@ -69,6 +73,10 @@ app.route("/api/movie-nights", movieNights);
 app.route("/api/movie-night-admin", movieNightAdmin);
 app.route("/api/stripe/webhook", stripeWebhooks);
 app.route("/api/ai", azureAI);
+app.route("/api/ai/oaak", oaakAI);
+app.route("/api/ai/voice", voiceAI);
+app.route("/api/ai/workers-ai", workersAI);
+app.route("/api/ai/nvidia", nvidiaAI);
 
  
  

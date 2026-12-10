@@ -28,3 +28,12 @@ MEMBERSHIP_PERKS_JSON={}
 AZURE_OPENAI_API_KEY=
 AZURE_OPENAI_ENDPOINT=https://boblinh-resource.services.ai.azure.com/openai/v1/responses
 AZURE_OPENAI_DEPLOYMENT=gpt-5-mini
+
+# AI providers (server-side only; no OpenAI SDK dependency).
+GROQ_API_KEY=
+OAAK_API_KEY=
+FISH_API_KEY=
+# Per-assistant Fish Audio S3 Pro voice reference ids. Copy from your own Fish Audio account; never invented or committed.
+FISH_VOICE_ID_FIREY=
+FISH_VOICE_ID_LEAFY=
+NVIDIA_API_KEY=

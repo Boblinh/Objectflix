@@ -52,10 +52,15 @@
 		"B2_BUCKET_NAME": "objectflix-videos",
 		"B2_TOKEN_TTL_SECONDS": "3600",
 		"B2_BUCKET_ID_NEW": "bc95716e015628f1ae090f14",
-		"B2_BUCKET_NAME_NEW": "objectflix-videos-2"
+		"B2_BUCKET_NAME_NEW": "objectflix-videos-2",
+		"WORKERS_AI_MODEL": "@cf/ibm-granite/granite-4.0-h-micro",
+		"NVIDIA_MODEL": "nvidia/nemotron-3-ultra-550b-a55b"
 	},
 	"triggers": {
 		"crons": ["*/5 * * * *"]
+	},
+	"ai": {
+		"binding": "AI"
 	}
 	/**
 	 * Static Assets
