@@ -1,66 +1,11 @@
-// Objectflix fullscreen voice mode. User → Groq Whisper Large v3 → OAAK → Fish Audio S3 Pro → User.
+// Objectflix fullscreen voice mode. User → Groq Whisper Large v3 → NVIDIA NIM → Fish Audio S3 Pro → User.
 // No provider key touches the browser; only a verified session bearer is sent to Objectflix.
+import { stripMarkdownForSpeech } from './fish-emotions.js';
 
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const MAX_DURATION_MS = 120_000;
 
-const VOICE_STYLES = `
-/* Objectflix voice mode: cinematic, character-driven, purposefully dense. */
-.assistant-voice-mode{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;color:#e9eef3;background:radial-gradient(120% 120% at 50% 0%,#0c1016 0%,#05070a 70%);font-family:inherit;overflow:hidden;opacity:0;transform:scale(1.035);filter:blur(10px);transition:opacity .42s ease,transform .42s ease,filter .42s ease}
-.assistant-voice-mode.is-open{opacity:1;transform:scale(1);filter:blur(0)}
-.assistant-voice-mode.is-closing{opacity:0;transform:scale(1.03);filter:blur(10px)}
-.assistant-voice-mode::before{content:"";position:absolute;inset:-20%;z-index:-1;background:radial-gradient(40% 40% at 50% 45%,var(--voice-glow) 0%,transparent 70%);opacity:.22;animation:avmAmbient 14s ease-in-out infinite;pointer-events:none}
-.assistant-voice-mode::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--voice-accent),transparent);opacity:.55;pointer-events:none}
-.assistant-voice-mode.voice--firey{--voice-accent:#ff7a3c;--voice-accent-2:#e5481f;--voice-glow:rgba(255,122,60,.45)}
-.assistant-voice-mode.voice--leafy{--voice-accent:#46d6b0;--voice-accent-2:#2aa887;--voice-glow:rgba(70,214,176,.42)}
-.assistant-voice-mode.voice--leafy{transition:opacity .55s ease,transform .55s ease,filter .55s ease}
-.assistant-voice-mode.voice--leafy::before{animation-duration:22s;opacity:.16}
-@keyframes avmAmbient{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(2%,-2%,0) scale(1.08)}}
-.avm-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px clamp(16px,4vw,40px)}
-.avm-identity{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
-.avm-dot{width:10px;height:10px;border-radius:50%;background:var(--voice-accent);box-shadow:0 0 14px var(--voice-glow)}
-.avm-state{font-size:12px;text-transform:uppercase;letter-spacing:.18em;color:var(--voice-accent);opacity:.9}
-.avm-controls{display:flex;align-items:center;gap:8px}
-.avm-iconbtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e9eef3;border-radius:999px;width:42px;height:42px;display:grid;place-items:center;cursor:pointer;font-size:18px;transition:transform .18s ease,background .18s ease}
-.assistant-voice-mode.voice--leafy .avm-iconbtn{transition:transform .32s ease,background .32s ease}
-.avm-iconbtn:hover{background:rgba(255,255,255,.12);transform:translateY(-1px)}
-.avm-end{width:auto;padding:0 16px;font-size:13px;font-weight:600}
-.avm-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:16px;min-height:0}
-.avm-visual{position:relative;width:min(52vmin,420px);height:min(52vmin,420px);display:grid;place-items:center}
-.avm-visual canvas{position:absolute;inset:0;width:100%;height:100%}
-.avm-core{position:relative;width:46%;height:46%;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--voice-accent) 0%,var(--voice-accent-2) 70%);box-shadow:0 0 80px var(--voice-glow);transform:scale(1);transition:transform .22s ease}
-.assistant-voice-mode.voice--firey .avm-core{animation:avmPulseFirey 1.1s ease-in-out infinite}
-.assistant-voice-mode.voice--leafy .avm-core{animation:avmPulseLeafy 1.8s ease-in-out infinite;transition:transform .4s ease}
-.assistant-voice-mode[data-state="idle"] .avm-core{animation-duration:3s;opacity:.85}
-.assistant-voice-mode[data-state="listening"] .avm-core{transform:scale(1.08)}
-.assistant-voice-mode[data-state="speaking"] .avm-core{transform:scale(1.12)}
-.assistant-voice-mode[data-state="thinking"] .avm-core{animation-duration:.7s}
-.assistant-voice-mode[data-speech="paused"] .avm-core,.assistant-voice-mode[data-speech="interrupted"] .avm-core{animation-play-state:paused;opacity:.8}
-@keyframes avmPulseFirey{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-@keyframes avmPulseLeafy{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-.avm-caption{min-height:1.6em;font-size:15px;color:#aeb8c4;text-align:center;max-width:min(90vw,640px)}
-.avm-error{margin:0;max-width:min(90vw,640px);padding:12px 16px;border-radius:12px;background:rgba(255,80,80,.12);border:1px solid rgba(255,80,80,.35);color:#ffb4b4;text-align:center}
-.avm-retry{margin-left:8px;width:auto;padding:0 14px;font-size:13px}
-.avm-transcript{width:min(92vw,760px);padding:14px clamp(16px,4vw,40px) 18px;border-top:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02);border-radius:16px 16px 0 0;display:grid;gap:10px;max-height:30vh;overflow-y:auto}
-.assistant-voice-mode.is-open .avm-transcript{animation:avmRise .5s ease both}
-@keyframes avmRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.avm-line{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
-.avm-label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
-.avm-label-user{color:#cdd6e2;background:rgba(255,255,255,.07)}
-.avm-label-assistant{color:var(--voice-accent);background:rgba(255,255,255,.05)}
-.avm-text{font-size:15px;line-height:1.55;color:#e9eef3;white-space:pre-wrap}
-.avm-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:14px}
-.avm-ptt{position:relative;width:72px;height:72px;border-radius:50%;border:none;cursor:pointer;background:var(--voice-accent);color:#0a0c0f;font-size:26px;display:grid;place-items:center;box-shadow:0 8px 30px var(--voice-glow);transition:transform .18s ease,box-shadow .18s ease}
-.assistant-voice-mode.voice--leafy .avm-ptt{transition:transform .34s ease,box-shadow .34s ease}
-.avm-ptt:hover{transform:translateY(-2px)}
-.avm-ptt[aria-pressed="true"]{animation:avmRecPulse .9s ease-in-out infinite;background:#ff5a5a}
-.assistant-voice-mode.voice--leafy .avm-ptt[aria-pressed="true"]{animation-duration:1.4s}
-@keyframes avmRecPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,90,.5)}50%{box-shadow:0 0 0 16px rgba(255,90,90,0)}}
-.avm-audio{display:block;margin:6px auto 0;max-width:min(90vw,420px);height:36px}
-.assistant-voice-mode :focus-visible{outline:2px solid var(--voice-accent);outline-offset:3px}
-@media (max-width:640px){.avm-visual{width:min(70vmin,320px);height:min(70vmin,320px)}.avm-transcript{max-height:26vh}.avm-topbar{padding:12px 16px}}
-@media (prefers-reduced-motion:reduce){.assistant-voice-mode,.assistant-voice-mode.is-open,.assistant-voice-mode.is-closing,.assistant-voice-mode::before,.avm-core,.avm-ptt,.avm-transcript{animation:none!important;transition:none!important;transform:none!important;filter:none!important}.assistant-voice-mode.is-closing{opacity:0}}
-`;
+
 
 // Pure submission/interruption guard, tested without a DOM.
 export function createSubmissionGuard() {
@@ -77,12 +22,27 @@ export function createSubmissionGuard() {
   };
 }
 
+// Removes Fish Audio delivery cues for display/storage; the spoken copy keeps them.
+export function stripFishCues(text) {
+  return String(text || '')
+    .replace(/^\s*DEAL:.*$/gm, ' ')
+    .replace(/<\|[^|]*\|>/g, ' ')
+    .replace(/<\/?(whisper|emphasis|soft|fast|slow|stress|forceful)>/gi, '')
+    .replace(/\[[^\]\n]{1,60}\]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ ([.!?,;])/g, '$1')
+    .trim();
+}
+
+const voiceIcon = (id) => `<svg class="avm-icon" aria-hidden="true"><use href="./assets/ui/icons.svg#${id}"></use></svg>`;
+
 function injectStyles() {
   if (document.getElementById('voiceModeStyles')) return;
-  const style = document.createElement('style');
-  style.id = 'voiceModeStyles';
-  style.textContent = VOICE_STYLES;
-  document.head.appendChild(style);
+  const link = document.createElement('link');
+  link.id = 'voiceModeStyles';
+  link.rel = 'stylesheet';
+  link.href = new URL('./voice-mode.css', import.meta.url).href;
+  document.head.appendChild(link);
 }
 
 const STATE_LABELS = { idle: 'Idle', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', error: 'Error' };
@@ -94,8 +54,10 @@ export function openVoiceMode(ctx) {
   if (ctx.isGuest()) { alert('Sign in with Google or Discord to use voice mode.'); return; }
 
   openingOrClosing = true;
-  const assistant = ctx.getCurrentAssistant() === 'firey' ? 'firey' : 'leafy';
-  const name = assistant === 'firey' ? 'Firey' : 'Leafy';
+  const requestedAssistant = ctx.getCurrentAssistant();
+  const assistant = ['firey', 'leafy', 'book', 'four', 'x', 'two', 'one'].includes(requestedAssistant) ? requestedAssistant : 'leafy';
+  const name = { firey: 'Firey', leafy: 'Leafy', book: 'Book', four: 'Four', x: 'X', two: 'Two', one: 'One' }[assistant];
+  const markIcon = { firey: 'flame', leafy: 'leaf', book: 'book', four: 'four', x: 'x', two: 'two', one: 'one' }[assistant];
   const previousOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
 
@@ -106,23 +68,28 @@ export function openVoiceMode(ctx) {
   overlay.dataset.state = 'idle'; overlay.dataset.speech = 'idle';
   overlay.innerHTML = `
     <div class="avm-topbar">
-      <div class="avm-identity"><span class="avm-dot"></span><span class="avm-name">${name}</span></div>
+      <div class="avm-identity"><span class="avm-mark">${voiceIcon(markIcon)}</span><span class="avm-name">${name}</span></div>
       <div class="avm-state" id="avmState">Idle</div>
       <div class="avm-controls">
-        <button class="avm-iconbtn" id="avmMute" type="button" aria-label="Mute microphone" aria-pressed="false">🔊</button>
-        <button class="avm-iconbtn" id="avmStop" type="button" aria-label="Interrupt assistant speech">⏹</button>
+        <button class="avm-iconbtn" id="avmMute" type="button" aria-label="Mute microphone" aria-pressed="false">${voiceIcon('volume')}</button>
+        <button class="avm-iconbtn" id="avmStop" type="button" aria-label="Interrupt assistant speech">${voiceIcon('stop')}</button>
         <button class="avm-iconbtn avm-end" id="avmEnd" type="button" aria-label="End voice session">End session</button>
       </div>
     </div>
     <div class="avm-stage">
-      <div class="avm-visual"><canvas id="avmCanvas" aria-hidden="true"></canvas><div class="avm-core"></div></div>
+      <div class="avm-visual"><canvas id="avmCanvas" aria-hidden="true"></canvas><div class="avm-core"></div><span class="avm-deco avm-deco--one" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--two" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--three" aria-hidden="true">${voiceIcon(markIcon)}</span></div>
       <p class="avm-caption" id="avmCaption">Tap the mic, speak, then tap again to send.</p>
       <p class="avm-error is-hidden" id="avmError" role="alert"></p>
       <audio class="avm-audio" id="avmAudio" controls preload="auto" hidden></audio>
     </div>
     <div class="avm-transcript" id="avmTranscript" aria-live="polite"></div>
     <div class="avm-actions">
-      <button class="avm-ptt" id="avmPtt" type="button" aria-pressed="false" aria-label="Push to talk">🎙</button>
+      <button class="avm-ptt" id="avmPtt" type="button" aria-pressed="false" aria-label="Push to talk">${voiceIcon('mic')}</button>
+      <form class="avm-textform" id="avmTextForm">
+        <label class="sr-only" for="avmTextInput">Type a message instead of speaking</label>
+        <input class="avm-textinput" id="avmTextInput" type="text" placeholder="Type instead of speaking…" autocomplete="off" maxlength="2000">
+        <button class="avm-textsend" type="submit" aria-label="Send typed message">${voiceIcon('arrow-right')}</button>
+      </form>
     </div>`;
   document.body.appendChild(overlay);
 
@@ -132,9 +99,10 @@ export function openVoiceMode(ctx) {
     audio: overlay.querySelector('#avmAudio'), ptt: overlay.querySelector('#avmPtt'),
     stop: overlay.querySelector('#avmStop'), end: overlay.querySelector('#avmEnd'),
     mute: overlay.querySelector('#avmMute'), canvas: overlay.querySelector('#avmCanvas'),
+    textForm: overlay.querySelector('#avmTextForm'), textInput: overlay.querySelector('#avmTextInput'),
   };
   const guard = createSubmissionGuard();
-  const voice = { mediaStream: null, recorder: null, chunks: [], audioBlob: null, startedAt: 0, durationMs: 0, timer: null, lastCleanText: '', lastAudioUrl: null, recording: false, muted: false, audioCtx: null, analyser: null, source: null, raf: 0, micLevel: 0, speechToken: 0, closed: false, transitioning: true };
+  const voice = { state: 'idle', mediaStream: null, recorder: null, chunks: [], audioBlob: null, startedAt: 0, durationMs: 0, timer: null, lastCleanText: '', lastAudioUrl: null, recording: false, muted: false, audioCtx: null, analyser: null, source: null, raf: 0, micLevel: 0, speechToken: 0, closed: false, transitioning: true };
 
   const apiBaseUrl = ctx.apiBaseUrl || '';
   const session = () => ctx.session?.();
@@ -176,7 +144,7 @@ export function openVoiceMode(ctx) {
     voice.micLevel += (amp - voice.micLevel) * 0.2;
     const accent = getComputedStyle(overlay).getPropertyValue('--voice-accent').trim() || '#46d6b0';
     const t = performance.now() / 1000, active = voice.state === 'listening' || voice.state === 'speaking' || voice.state === 'thinking';
-    const energy = active ? 1 : 0.35, speed = assistant === 'firey' ? 6 : 2.4, bars = 64, radius = Math.min(w, h) * 0.30;
+    const energy = active ? 1 : 0.35, speed = { firey: 6, four: 5.5, x: 5, book: 3.4, two: 3.2, one: 1.8, leafy: 2.4 }[assistant], bars = 64, radius = Math.min(w, h) * 0.30;
     c.lineWidth = 2;
     for (let i = 0; i < bars; i++) {
       const ang = (i / bars) * Math.PI * 2, wave = Math.sin(ang * 3 + t * speed) * 0.5 + 0.5;
@@ -222,7 +190,7 @@ export function openVoiceMode(ctx) {
     sendVoiceTurn(blob, voice.durationMs);
   }
 
-  // ---- transcribe → OAAK → Fish (text shown immediately, speech auto-started on first audio)
+  // ---- transcribe → NVIDIA NIM → Fish (text shown immediately, speech auto-started on first audio)
   async function sendVoiceTurn(blob, durationMs) {
     if (guard.isBusy() || voice.closed) return;
     const mySession = guard.begin(); if (mySession === null) return;
@@ -240,16 +208,27 @@ export function openVoiceMode(ctx) {
     if (!transcription) { if (guard.isCurrent(mySession)) showError('No speech was detected. Try again.'); return; }
     if (!guard.isCurrent(mySession)) return;
 
-    addTranscriptLine('user', transcription); els.caption.textContent = 'Thinking…';
+    await runAssistantTurn(transcription, mySession, () => sendVoiceTurn(blob, durationMs));
+  }
+
+  // Shared OAAK → Fish path for spoken and typed turns. `retry` re-runs without duplicating history.
+  async function runAssistantTurn(transcription, mySession, retry, showUserLine = true) {
+    if (showUserLine) addTranscriptLine('user', transcription);
+    els.caption.textContent = 'Thinking…';
     const assistantLine = addTranscriptLine('assistant', ''); let streamed = '';
-    let clean;
+    let clean; let speechText = '';
     try {
-      // requestAI keeps SYSTEM_PROMPTS, contextStr, history, selected OAAK model; provider forced to OAAK.
-      const reply = await ctx.requestAI(assistant, transcription, ctx.getAppContext(), (partial) => { streamed = partial; assistantLine.textContent = ctx.stripActionTags(partial).replace(/\[ACTION:[\s\S]*$/, ''); }, { providerOverride: 'oaak' });
+      // Voice-only: the model may emit Fish emotion cues; display/storage use the clean copy.
+      const reply = await ctx.requestAI(assistant, transcription, ctx.getAppContext(), (partial) => { streamed = partial; assistantLine.textContent = stripMarkdownForSpeech(stripFishCues(ctx.stripActionTags(partial).replace(/\[ACTION:[\s\S]*$/, ''))); }, { providerOverride: 'nvidia', voiceEmotions: true });
       if (!guard.isCurrent(mySession)) return;
-      clean = ctx.stripActionTags(reply || streamed); assistantLine.textContent = clean; // text visible before TTS
+      // Execute video actions (play/switch/next) — narrating an action without its tag does nothing.
+      const rawReply = reply || streamed;
+      const voiceActions = String(rawReply).match(/\[ACTION:[^\]]*\]/g);
+      if (voiceActions) voiceActions.forEach((tag) => { try { ctx.executeVideoAction?.(tag); } catch {} });
+      speechText = ctx.stripActionTags(rawReply).replace(/^\s*DEAL:.*$/gm, ' ').trim(); // cues kept for Fish Audio; stray DEAL: lines never spoken
+      clean = stripFishCues(speechText); assistantLine.textContent = stripMarkdownForSpeech(clean); // text visible before TTS
     } catch (err) {
-      if (guard.isCurrent(mySession)) showError(err?.userMessage || err?.message || 'The assistant could not respond.', () => sendVoiceTurn(blob, durationMs));
+      if (guard.isCurrent(mySession)) showError(err?.userMessage || err?.message || 'The assistant could not respond.', retry);
       return;
     }
     // One user + one assistant message; no duplicate on retry/playback.
@@ -260,7 +239,18 @@ export function openVoiceMode(ctx) {
       ctx.saveState(); ctx.renderMessages();
     }
     guard.end(); voice.lastCleanText = clean;
-    await speak(clean, assistant, mySession);
+    await speak(speechText, assistant, mySession);
+  }
+
+  // Typed turn: skips Whisper entirely, reuses the same OAAK → Fish path and history.
+  async function sendTypedTurn(text, showUserLine = true) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText || guard.isBusy() || voice.closed) return;
+    stopSpeaking(); clearError();
+    const mySession = guard.begin(); if (mySession === null) return;
+    if (!session()?.accessToken) { showError('Sign in to use voice mode.'); return; }
+    setState('thinking'); setSpeech('idle');
+    await runAssistantTurn(cleanText, mySession, () => sendTypedTurn(cleanText, false), showUserLine);
   }
 
   async function speak(text, voiceAssistant, mySession) {
@@ -322,7 +312,7 @@ export function openVoiceMode(ctx) {
   function close() {
     if (voice.closed || voice.transitioning) return;
     voice.transitioning = true; guard.invalidate(); stopSpeaking();
-    clearInterval(voice.timer);
+    clearInterval(voice.timer); clearInterval(voice.captionTimer);
     if (voice.recorder && voice.recording) { try { voice.recorder.stop(); } catch {} }
     voice.mediaStream?.getTracks().forEach((t) => t.stop()); voice.mediaStream = null;
     if (voice.source) { try { voice.source.disconnect(); } catch {} voice.source = null; }
@@ -338,12 +328,36 @@ export function openVoiceMode(ctx) {
 
   // ---- events
   els.ptt.addEventListener('click', () => { if (voice.recording) stopRecording(); else startRecording(); });
+  els.textForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = els.textInput.value;
+    if (!text.trim()) return;
+    els.textInput.value = '';
+    sendTypedTurn(text);
+  });
   els.stop.addEventListener('click', stopSpeaking);
   els.end.addEventListener('click', close);
-  els.mute.addEventListener('click', () => { voice.muted = !voice.muted; els.mute.setAttribute('aria-pressed', String(voice.muted)); els.mute.textContent = voice.muted ? '🔇' : '🔊'; if (voice.muted) voice.mediaStream?.getAudioTracks().forEach((t) => { t.enabled = false; }); else voice.mediaStream?.getAudioTracks().forEach((t) => { t.enabled = true; }); });
+  els.mute.addEventListener('click', () => { voice.muted = !voice.muted; els.mute.setAttribute('aria-pressed', String(voice.muted)); els.mute.innerHTML = voiceIcon(voice.muted ? 'volume-off' : 'volume'); if (voice.muted) voice.mediaStream?.getAudioTracks().forEach((t) => { t.enabled = false; }); else voice.mediaStream?.getAudioTracks().forEach((t) => { t.enabled = true; }); });
   overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   els.audio.addEventListener('error', () => { if (tokenIsCurrent()) { setSpeech('failed'); els.caption.textContent = 'Playback failed. Use the manual controls to retry.'; } });
   function tokenIsCurrent() { return true; }
+
+  // Playful idle lines, rotating only while idle.
+  const idleLines = {
+    firey: ['Tap the mic — let\'s make some noise!', 'I\'m warmed up and ready. You?', 'Hit the mic and bring the heat!'],
+    four: ['FOUR AWAITS YOUR COMMAND, CONTESTANT!', 'SPEAK! FOUR IS LISTENING!', 'THE ARENA IS YOURS. BEGIN!'],
+    x: ['Um... tap the mic? Whenever you\'re ready!', 'I-I\'m here! Ask me anything, please!', 'Solving for your question... just tap the mic!'],
+    two: ['Tap the mic — let\'s roll!', 'I\'m right here! What are we doing today?', 'Hit the mic whenever, I\'m easygoing!'],
+    one: ['Tap the mic. I am listening.', 'I have been waiting. Ask away.', 'Go on. I\'m not going anywhere.'],
+    book: ['Tap the mic — I have just the page for that.', 'Ready when you are. Ask away.', 'Let me look that up for you... go ahead, ask.'],
+    leafy: ['Tap the mic when you\'re ready — no rush.', 'I\'m here, listening softly.', 'Whenever you\'re ready, I\'m right here.'],
+  }[assistant];
+  let idleIndex = 0;
+  voice.captionTimer = setInterval(() => {
+    if (voice.closed || voice.state !== 'idle') return;
+    idleIndex = (idleIndex + 1) % idleLines.length;
+    els.caption.textContent = idleLines[idleIndex];
+  }, 3500);
 
   startVisual();
   setTimeout(() => { if (!voice.closed) { overlay.classList.add('is-open'); voice.transitioning = false; openingOrClosing = false; } }, 20);

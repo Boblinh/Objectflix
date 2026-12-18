@@ -1717,8 +1717,13 @@
     })();
 
     const assistants = [
-      { id: "firey", name: "Firey", emoji: "🔥", desc: "The explosive, passionate host. Energetic and loud.", cardClass: "assistant-card--firey", avatarClass: "assistant-card__avatar--firey" },
-      { id: "leafy", name: "Leafy", emoji: "🍃", desc: "The calm, kind mediator. Helpful and thoughtful.", cardClass: "assistant-card--leafy", avatarClass: "assistant-card__avatar--leafy" },
+      { id: "firey", name: "Firey", icon: "flame", desc: "The explosive, passionate host. Energetic and loud.", cardClass: "assistant-card--firey", avatarClass: "assistant-card__avatar--firey" },
+      { id: "leafy", name: "Leafy", icon: "leaf", desc: "The calm, kind mediator. Helpful and thoughtful.", cardClass: "assistant-card--leafy", avatarClass: "assistant-card__avatar--leafy" },
+      { id: "book", name: "Book", icon: "book", desc: "The knowledgeable dictionary. Organized, caring, and a voice of reason.", cardClass: "assistant-card--book", avatarClass: "assistant-card__avatar--book" },
+      { id: "four", name: "Four", icon: "four", desc: "The surreal Algebralien host. Dramatic, powerful, and insecure underneath.", cardClass: "assistant-card--four", avatarClass: "assistant-card__avatar--four" },
+      { id: "x", name: "X", icon: "x", desc: "The nervous variable. Friendly, loyal, and always solving for the answer.", cardClass: "assistant-card--x", avatarClass: "assistant-card__avatar--x" },
+      { id: "two", name: "Two", icon: "two", desc: "The cheerful TPOT host. Easygoing, silly, and shape-shiftingly versatile.", cardClass: "assistant-card--two", avatarClass: "assistant-card__avatar--two" },
+      { id: "one", name: "One", icon: "one", desc: "The mysterious Algebralien. Calm, calculating, and quietly lonely.", cardClass: "assistant-card--one", avatarClass: "assistant-card__avatar--one" },
     ];
 
     panel.innerHTML = `
@@ -1731,9 +1736,10 @@
 
       <div class="admin-grid">
         ${assistants.map((a) => `
+          ${a.id === "firey" ? '<div class="admin-card__title" style="grid-column:1/-1">Object assistants</div>' : a.id === "four" ? '<div class="admin-card__title" style="grid-column:1/-1">Algebraliens</div>' : ""}
           <div class="assistant-card ${a.cardClass}">
             <div class="assistant-card__head">
-              <div class="assistant-card__avatar ${a.avatarClass}">${a.emoji}</div>
+              <div class="assistant-card__avatar ${a.avatarClass}"><svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons.svg#${a.icon}"></use></svg></div>
               <div>
                 <div class="assistant-card__name">${a.name}</div>
                 <div class="assistant-card__desc">${esc(a.desc)}</div>
@@ -2160,6 +2166,11 @@
           <select class="admin-select" id="settingsAssistantSelect" name="defaultAssistant">
             <option value="firey" ${settings.defaultAssistant === "firey" ? "selected" : ""}>Firey — energetic & loud</option>
             <option value="leafy" ${settings.defaultAssistant === "leafy" ? "selected" : ""}>Leafy — calm & helpful</option>
+            <option value="book" ${settings.defaultAssistant === "book" ? "selected" : ""}>Book — knowledgeable & organized</option>
+            <option value="four" ${settings.defaultAssistant === "four" ? "selected" : ""}>Four — surreal & dramatic</option>
+            <option value="x" ${settings.defaultAssistant === "x" ? "selected" : ""}>X — nervous & variable</option>
+            <option value="two" ${settings.defaultAssistant === "two" ? "selected" : ""}>Two — cheerful & easygoing</option>
+            <option value="one" ${settings.defaultAssistant === "one" ? "selected" : ""}>One — mysterious & calm</option>
           </select>
         </div>
         <div class="admin-form-row">
@@ -2207,7 +2218,8 @@
     const form = $("#settingsForm");
     if (!form) return;
     const formData = new FormData(form);
-    const defaultAssistant = formData.get("defaultAssistant") === "leafy" ? "leafy" : "firey";
+    const requestedAssistant = formData.get("defaultAssistant");
+    const defaultAssistant = ["firey", "leafy", "book", "four", "x", "two", "one"].includes(requestedAssistant) ? requestedAssistant : "firey";
     const conversationContext = Math.max(1, Math.min(50, Number(formData.get("conversationContext")) || 8));
     const argEnabled = formData.get("argEnabled") === "on";
     const defaultBucket = configuredBucketName(String(formData.get("defaultBucket") || ""));

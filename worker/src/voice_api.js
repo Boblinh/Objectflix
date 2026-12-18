@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { HttpError, apiError, assertOrigin, jsonBody, rateLimit } from './membership/http.js';
 import { requireIdentity } from './membership/identity.js';
+import { applyFishEmotions } from '../../src/fish-emotions.js';
 
 const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const GROQ_WHISPER_MODEL = 'whisper-large-v3';
@@ -18,12 +19,20 @@ const AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-wa
 const speakSchema = z.object({
   text: z.string().min(1).max(MAX_TTS_CHARS),
   // The client picks the assistant, never a raw voice reference id; ids come from Worker secrets.
-  assistant: z.enum(['firey', 'leafy']).default('leafy'),
+  assistant: z.enum(['firey', 'leafy', 'book', 'four', 'x', 'two', 'one']).default('leafy'),
 }).strict();
 
 // Maps which Fish Audio reference id secret applies to each assistant. Never returned to the browser.
 function fishVoiceId(env, assistant) {
-  return assistant === 'firey' ? env.FISH_VOICE_ID_FIREY : env.FISH_VOICE_ID_LEAFY;
+  const ids = {
+    firey: env.FISH_VOICE_ID_FIREY,
+    book: env.FISH_VOICE_ID_BOOK,
+    four: env.FISH_VOICE_ID_FOUR,
+    x: env.FISH_VOICE_ID_X,
+    two: env.FISH_VOICE_ID_TWO,
+    one: env.FISH_VOICE_ID_ONE,
+  };
+  return ids[assistant] ?? env.FISH_VOICE_ID_LEAFY;
 }
 
 export const voiceAI = new Hono();
@@ -100,12 +109,14 @@ voiceAI.post('/speak', async (c) => {
   const referenceId = fishVoiceId(c.env, body.assistant);
   if (!referenceId) throw new HttpError(503, 'No Fish Audio voice is configured for this assistant.', 'voice_not_configured');
 
+  // Voice-only: keep supported model cues, strip invented ones, add character defaults where missing.
+  const speechText = applyFishEmotions(body.text, body.assistant);
   let upstream;
   try {
     upstream = await fetch(FISH_TTS_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${c.env.FISH_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: body.text, reference_id: referenceId, model: FISH_MODEL, format: 'mp3' }),
+      headers: { Authorization: `Bearer ${c.env.FISH_API_KEY}`, 'Content-Type': 'application/json', model: FISH_MODEL },
+      body: JSON.stringify({ text: speechText, reference_id: referenceId, model: FISH_MODEL, format: 'mp3' }),
       signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(60000)]),
     });
   } catch {

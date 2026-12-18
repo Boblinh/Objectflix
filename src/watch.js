@@ -848,7 +848,9 @@
         }
         showId = found.id;
         if (episodeId) {
-          const ep = found.episodes.find((e) => String(e.episodeNumber) === String(episodeId));
+          const epNum = Number.parseInt(String(episodeId), 10);
+          const ep = found.episodes.find((e) => String(e.episodeNumber) === String(episodeId))
+            || (Number.isFinite(epNum) ? found.episodes.find((e) => Number(e.episodeNumber) === epNum) : null);
           if (ep) {
             episodeId = ep.id;
             window.history.replaceState(null, '', `watch.html?id=${found.id}&ep=${ep.id}`);

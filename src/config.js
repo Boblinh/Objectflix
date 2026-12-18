@@ -105,7 +105,8 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
   }),
 
   ai: Object.freeze({
-    provider: window.__OBJECTFLIX_ENV__?.OBJECTFLIX_AI_PROVIDER || "gemini",
+    // OAAK primary is retired in favour of server-side NVIDIA NIM (its key lacks access to the default model).
+    provider: (() => { const requested = String(window.__OBJECTFLIX_ENV__?.OBJECTFLIX_AI_PROVIDER || "").trim().toLowerCase(); return requested === "oaak" || !requested ? "nvidia" : requested; })(),
     apiKey: (window.__OBJECTFLIX_ENV__ && window.__OBJECTFLIX_ENV__.GEMINI_API_KEY) || "",
     apiKeys: Object.freeze(
       ((window.__OBJECTFLIX_ENV__ && window.__OBJECTFLIX_ENV__.GEMINI_API_KEY) || "")
@@ -194,12 +195,12 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
           "open-mistral-nemo",
         ]),
       }),
-      // Server-side OAAK provider; no client key. Models come from ./oaak-models.js.
-      OAAK_PROVIDER,
+      // Server-side NVIDIA NIM first (primary provider); model selected in the Worker, no client key.
+      NVIDIA_PROVIDER,
       // Server-side Workers AI; model selected in the Worker, no client key.
       WORKERS_AI_PROVIDER,
-      // Server-side NVIDIA NIM; model selected in the Worker, no client key.
-      NVIDIA_PROVIDER,
+      // Server-side OAAK provider last; no client key. Models come from ./oaak-models.js.
+      OAAK_PROVIDER,
     ]),
   }),
 
