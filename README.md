@@ -47,9 +47,9 @@ It is an independent fan project. Objectflix is not affiliated with, endorsed by
 - Environment-based configuration for local development and deployment.
 
 ### AI-assisted features
-- Optional AI assistant functionality.
-- Provider configuration for supported AI services.
-- A Worker-hosted Azure Responses integration path.
+- Optional AI assistant functionality with a selectable cast of character assistants, each with their own persona and voice.
+- Hands-free voice mode with speech-to-text input, spoken replies, and per-character delivery.
+- Provider configuration for supported AI services, including Worker-hosted NVIDIA NIM, Cloudflare Workers AI, and a Worker-hosted Azure Responses integration path.
 - AI providers are configurable; availability depends on valid credentials and deployment settings.
 
 ### Audio and diagnostics
@@ -152,7 +152,6 @@ Objectflix/
 ├── admin.html           # Administration interface
 ├── package.json         # Root scripts and project metadata
 ├── .env.example         # Frontend/build-time environment template
-├── TASKS.md             # Development task board
 └── LICENSE              # Project software license
 ```
 
@@ -266,7 +265,7 @@ See `.env.example` and `worker/.dev.vars.example` for configuration names and gu
 
 ## Development status
 
-Objectflix is an evolving project. The task board in [`TASKS.md`](./TASKS.md) tracks active work, blockers, and verification requirements.
+Objectflix is an evolving project. Active work, blockers, and verification requirements are tracked in the project's issues and development discussions.
 
 Some areas still require additional security review, end-to-end testing, provider configuration, and real-world compatibility checks. In particular, authentication and profile ownership, playback across devices, production storage access, and catalogue content permissions must be verified independently.
 
