@@ -580,10 +580,24 @@
 .assistant-card__avatar {
   display: grid;
   place-items: center;
+  overflow: hidden;
   width: 52px;
   height: 52px;
+  flex: 0 0 auto;
   border-radius: 16px;
   font-size: 1.6rem;
+}
+
+.assistant-card__avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* One's PFP frames the character small in a wide scene; zoom the centre (matches the assistant widget). */
+.assistant-card__avatar .assistant-pfp--one {
+  transform: scale(2);
 }
 
 .assistant-card__avatar--firey { background: linear-gradient(135deg, #b91c1c, #f97316); }

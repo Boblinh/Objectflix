@@ -13,13 +13,13 @@
 
   const ASSISTANT_IDS = ['firey', 'leafy', 'book', 'four', 'x', 'two', 'one'];
   const ASSISTANTS = {
-    firey: { name: 'Firey', icon: 'flame', desc: 'Competitive, energetic & loyal', welcome: "Hey! I'm Firey. What are we watching on Objectflix today?", typing: 'Firey is typing…', error: "Whoa, my spark must have short-circuited! I couldn't process that right now." },
-    leafy: { name: 'Leafy', icon: 'leaf', desc: 'Kind, empathetic & helpful', welcome: "Hi there! I'm Leafy. Let me know if you need help finding anything cozy or fun to watch!", typing: 'Leafy is typing…', error: "Oh no... something went wrong. Can we try again in a moment?" },
-    book: { name: 'Book', icon: 'book', desc: 'Knowledgeable, organized & caring', welcome: "Hi! I'm Book — dictionary, journal, and your voice of reason. What are we looking up today?", typing: 'Book is typing…', error: "Hmm, that page seems smudged — I couldn't process that right now. Give me another moment?" },
-    four: { name: 'Four', icon: 'four', desc: 'Surreal, dramatic & powerful', welcome: "FOUR IS HERE. What are we watching today?!", typing: 'Four is typing…', error: 'FOUR FAILED?! Impossible. Try again, contestant.' },
-    x: { name: 'X', icon: 'x', desc: 'Nervous, friendly & variable', welcome: "H-hi! I'm X! Um, what are we watching today? I can be anything you need, probably!", typing: 'X is typing…', error: "Oh no, oh no — I messed up! Please try again?" },
-    two: { name: 'Two', icon: 'two', desc: 'Cheerful, easygoing & silly', welcome: "Hey hey! Two here, ready to roll! What are we watching today?", typing: 'Two is typing…', error: 'Oops! Little power hiccup there — give it another go?' },
-    one: { name: 'One', icon: 'one', desc: 'Mysterious, calm & calculating', welcome: "Hello. I've been... watching. What brings you here today?", typing: 'One is typing…', error: 'A deal interrupted. Try again, and this time, let us finish.' },
+    firey: { name: 'Firey', desc: 'Competitive, energetic & loyal', welcome: "Hey! I'm Firey. What are we watching on Objectflix today?", typing: 'Firey is typing…', error: "Whoa, my spark must have short-circuited! I couldn't process that right now." },
+    leafy: { name: 'Leafy', desc: 'Kind, empathetic & helpful', welcome: "Hi there! I'm Leafy. Let me know if you need help finding anything cozy or fun to watch!", typing: 'Leafy is typing…', error: "Oh no... something went wrong. Can we try again in a moment?" },
+    book: { name: 'Book', desc: 'Knowledgeable, organized & caring', welcome: "Hi! I'm Book — dictionary, journal, and your voice of reason. What are we looking up today?", typing: 'Book is typing…', error: "Hmm, that page seems smudged — I couldn't process that right now. Give me another moment?" },
+    four: { name: 'Four', desc: 'Surreal, dramatic & powerful', welcome: "FOUR IS HERE. What are we watching today?!", typing: 'Four is typing…', error: 'FOUR FAILED?! Impossible. Try again, contestant.' },
+    x: { name: 'X', desc: 'Nervous, friendly & variable', welcome: "H-hi! I'm X! Um, what are we watching today? I can be anything you need, probably!", typing: 'X is typing…', error: "Oh no, oh no — I messed up! Please try again?" },
+    two: { name: 'Two', desc: 'Cheerful, easygoing & silly', welcome: "Hey hey! Two here, ready to roll! What are we watching today?", typing: 'Two is typing…', error: 'Oops! Little power hiccup there — give it another go?' },
+    one: { name: 'One', desc: 'Mysterious, calm & calculating', welcome: "Hello. I've been... watching. What brings you here today?", typing: 'One is typing…', error: 'A deal interrupted. Try again, and this time, let us finish.' },
   };
   function assistantMeta(id) { return ASSISTANTS[ASSISTANT_IDS.includes(id) ? id : 'leafy']; }
 
@@ -27,7 +27,7 @@
   function assistantTab(id) {
     const meta = assistantMeta(id);
     const active = currentAssistant === id;
-    return `<button class="assistant-tab ${active ? 'is-active' : ''}" data-assistant="${id}" role="tab" aria-selected="${active}"><span class="tab-avatar">${assistantIcon(meta.icon)}</span> ${meta.name}</button>`;
+    return `<button class="assistant-tab ${active ? 'is-active' : ''}" data-assistant="${id}" role="tab" aria-selected="${active}"><span class="tab-avatar">${assistantAvatar(id)}</span> ${meta.name}</button>`;
   }
 
   const savedDefault = window.OBJECTFLIX_SETTINGS?.get?.('defaultAssistant');
@@ -52,6 +52,13 @@
   // Inline SVG icon markup from the shared sprite (no emoji avatars).
   function assistantIcon(id) {
     return `<svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons.svg#${id}"></use></svg>`;
+  }
+
+  // Profile picture for an assistant, from assets/assistants/<id>.webp (decorative; the name is always adjacent).
+  // One's PFP frames the character small in a wide scene, so it gets a CSS zoom (see .assistant-pfp--one).
+  function assistantAvatar(id) {
+    const validId = ASSISTANT_IDS.includes(id) ? id : 'firey';
+    return `<img class="assistant-pfp${validId === 'one' ? ' assistant-pfp--one' : ''}" src="./assets/assistants/${validId}.webp" alt="" decoding="async">`;
   }
 
   // Saves the selected assistant and both conversation histories for this tab.
@@ -1585,8 +1592,8 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
     wrapper.innerHTML = `
       <button class="assistant-trigger" id="assistantTriggerBtn" type="button" aria-label="Open Objectflix Assistants">
         <span class="assistant-trigger__avatars">
-          <span class="trigger-avatar trigger-avatar--firey" title="Firey">${assistantIcon('flame')}</span>
-          <span class="trigger-avatar trigger-avatar--leafy" title="Leafy">${assistantIcon('leaf')}</span>
+          <span class="trigger-avatar trigger-avatar--firey" title="Firey">${assistantAvatar('firey')}</span>
+          <span class="trigger-avatar trigger-avatar--leafy" title="Leafy">${assistantAvatar('leafy')}</span>
         </span>
         <span class="assistant-trigger__label">Ask Firey & Leafy</span>
       </button>
@@ -1612,7 +1619,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
         </div>
 
         <div class="assistant-banner" id="assistantBanner">
-          <span class="banner-icon" id="assistantBannerIcon">${assistantIcon(assistantMeta(currentAssistant).icon)}</span>
+          <span class="banner-icon" id="assistantBannerIcon">${assistantAvatar(currentAssistant)}</span>
           <div class="banner-text">
             <strong id="assistantBannerName">${assistantMeta(currentAssistant).name}</strong>
             <span id="assistantBannerDesc">${assistantMeta(currentAssistant).desc}</span>
@@ -1816,7 +1823,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
     const meta = assistantMeta(currentAssistant);
     const inputEl = document.getElementById('assistantInput');
     if (inputEl) inputEl.placeholder = `Ask ${meta.name} anything...`;
-    iconEl.innerHTML = assistantIcon(meta.icon);
+    iconEl.innerHTML = assistantAvatar(currentAssistant);
     nameEl.textContent = meta.name;
     descEl.textContent = meta.desc;
     if (typingLabel) typingLabel.textContent = meta.typing;
@@ -1833,7 +1840,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
       const welcomeMsg = assistantMeta(currentAssistant).welcome;
       container.innerHTML = `
         <div class="assistant-msg assistant-msg--assistant assistant-msg--${currentAssistant}">
-          <div class="msg-avatar">${assistantIcon(assistantMeta(currentAssistant).icon)}</div>
+          <div class="msg-avatar">${assistantAvatar(currentAssistant)}</div>
           <div class="msg-bubble">${welcomeMsg}</div>
         </div>
       `;
@@ -1843,7 +1850,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
     container.innerHTML = history.map((item, index) => {
       const isUser = item.role === 'user';
       const itemAssistant = ASSISTANT_IDS.includes(item.assistantId) ? item.assistantId : currentAssistant;
-      const avatar = isUser ? assistantIcon('user') : assistantIcon(assistantMeta(currentAssistant).icon);
+      const avatar = isUser ? assistantIcon('user') : assistantAvatar(currentAssistant);
       const cls = isUser ? 'assistant-msg--user' : `assistant-msg--assistant assistant-msg--${currentAssistant}`;
       const content = isUser ? escapeHtml(item.content) : renderMarkdown(item.content);
       const recovery = item.recoverable && !item.recovered
@@ -1946,7 +1953,7 @@ Return 1 to 4 results, never invent IDs, and do not mention unreleased episodes 
         if (!bubble) {
           const row = document.createElement('div');
           row.className = `assistant-msg assistant-msg--assistant assistant-msg--${requestedAssistant}`;
-          row.innerHTML = `<div class="msg-avatar">${assistantIcon(assistantMeta(requestedAssistant).icon)}</div><div class="msg-bubble" data-streaming-reply></div>`;
+          row.innerHTML = `<div class="msg-avatar">${assistantAvatar(requestedAssistant)}</div><div class="msg-bubble" data-streaming-reply></div>`;
           container.appendChild(row);
           bubble = row.querySelector('[data-streaming-reply]');
         }

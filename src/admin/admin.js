@@ -1717,13 +1717,13 @@
     })();
 
     const assistants = [
-      { id: "firey", name: "Firey", icon: "flame", desc: "The explosive, passionate host. Energetic and loud.", cardClass: "assistant-card--firey", avatarClass: "assistant-card__avatar--firey" },
-      { id: "leafy", name: "Leafy", icon: "leaf", desc: "The calm, kind mediator. Helpful and thoughtful.", cardClass: "assistant-card--leafy", avatarClass: "assistant-card__avatar--leafy" },
-      { id: "book", name: "Book", icon: "book", desc: "The knowledgeable dictionary. Organized, caring, and a voice of reason.", cardClass: "assistant-card--book", avatarClass: "assistant-card__avatar--book" },
-      { id: "four", name: "Four", icon: "four", desc: "The surreal Algebralien host. Dramatic, powerful, and insecure underneath.", cardClass: "assistant-card--four", avatarClass: "assistant-card__avatar--four" },
-      { id: "x", name: "X", icon: "x", desc: "The nervous variable. Friendly, loyal, and always solving for the answer.", cardClass: "assistant-card--x", avatarClass: "assistant-card__avatar--x" },
-      { id: "two", name: "Two", icon: "two", desc: "The cheerful TPOT host. Easygoing, silly, and shape-shiftingly versatile.", cardClass: "assistant-card--two", avatarClass: "assistant-card__avatar--two" },
-      { id: "one", name: "One", icon: "one", desc: "The mysterious Algebralien. Calm, calculating, and quietly lonely.", cardClass: "assistant-card--one", avatarClass: "assistant-card__avatar--one" },
+      { id: "firey", name: "Firey", desc: "The explosive, passionate host. Energetic and loud.", cardClass: "assistant-card--firey", avatarClass: "assistant-card__avatar--firey" },
+      { id: "leafy", name: "Leafy", desc: "The calm, kind mediator. Helpful and thoughtful.", cardClass: "assistant-card--leafy", avatarClass: "assistant-card__avatar--leafy" },
+      { id: "book", name: "Book", desc: "The knowledgeable dictionary. Organized, caring, and a voice of reason.", cardClass: "assistant-card--book", avatarClass: "assistant-card__avatar--book" },
+      { id: "four", name: "Four", desc: "The surreal Algebralien host. Dramatic, powerful, and insecure underneath.", cardClass: "assistant-card--four", avatarClass: "assistant-card__avatar--four" },
+      { id: "x", name: "X", desc: "The nervous variable. Friendly, loyal, and always solving for the answer.", cardClass: "assistant-card--x", avatarClass: "assistant-card__avatar--x" },
+      { id: "two", name: "Two", desc: "The cheerful TPOT host. Easygoing, silly, and shape-shiftingly versatile.", cardClass: "assistant-card--two", avatarClass: "assistant-card__avatar--two" },
+      { id: "one", name: "One", desc: "The mysterious Algebralien. Calm, calculating, and quietly lonely.", cardClass: "assistant-card--one", avatarClass: "assistant-card__avatar--one" },
     ];
 
     panel.innerHTML = `
@@ -1739,7 +1739,7 @@
           ${a.id === "firey" ? '<div class="admin-card__title" style="grid-column:1/-1">Object assistants</div>' : a.id === "four" ? '<div class="admin-card__title" style="grid-column:1/-1">Algebraliens</div>' : ""}
           <div class="assistant-card ${a.cardClass}">
             <div class="assistant-card__head">
-              <div class="assistant-card__avatar ${a.avatarClass}"><svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons.svg#${a.icon}"></use></svg></div>
+              <div class="assistant-card__avatar ${a.avatarClass}"><img class="assistant-pfp${a.id === 'one' ? ' assistant-pfp--one' : ''}" src="./assets/assistants/${a.id}.webp" alt="" decoding="async"></div>
               <div>
                 <div class="assistant-card__name">${a.name}</div>
                 <div class="assistant-card__desc">${esc(a.desc)}</div>

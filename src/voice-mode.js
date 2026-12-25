@@ -36,6 +36,10 @@ export function stripFishCues(text) {
 
 const voiceIcon = (id) => `<svg class="avm-icon" aria-hidden="true"><use href="./assets/ui/icons.svg#${id}"></use></svg>`;
 
+// Assistant profile picture from assets/assistants/<id>.webp (decorative; the name is always adjacent).
+// One's PFP frames the character small in a wide scene, so it gets a CSS zoom (see .avm-pfp--one).
+const voiceAvatar = (id) => `<img class="avm-pfp${id === 'one' ? ' avm-pfp--one' : ''}" src="./assets/assistants/${id}.webp" alt="" decoding="async">`;
+
 function injectStyles() {
   if (document.getElementById('voiceModeStyles')) return;
   const link = document.createElement('link');
@@ -57,7 +61,6 @@ export function openVoiceMode(ctx) {
   const requestedAssistant = ctx.getCurrentAssistant();
   const assistant = ['firey', 'leafy', 'book', 'four', 'x', 'two', 'one'].includes(requestedAssistant) ? requestedAssistant : 'leafy';
   const name = { firey: 'Firey', leafy: 'Leafy', book: 'Book', four: 'Four', x: 'X', two: 'Two', one: 'One' }[assistant];
-  const markIcon = { firey: 'flame', leafy: 'leaf', book: 'book', four: 'four', x: 'x', two: 'two', one: 'one' }[assistant];
   const previousOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
 
@@ -68,7 +71,7 @@ export function openVoiceMode(ctx) {
   overlay.dataset.state = 'idle'; overlay.dataset.speech = 'idle';
   overlay.innerHTML = `
     <div class="avm-topbar">
-      <div class="avm-identity"><span class="avm-mark">${voiceIcon(markIcon)}</span><span class="avm-name">${name}</span></div>
+      <div class="avm-identity"><span class="avm-mark">${voiceAvatar(assistant)}</span><span class="avm-name">${name}</span></div>
       <div class="avm-state" id="avmState">Idle</div>
       <div class="avm-controls">
         <button class="avm-iconbtn" id="avmMute" type="button" aria-label="Mute microphone" aria-pressed="false">${voiceIcon('volume')}</button>
@@ -77,7 +80,7 @@ export function openVoiceMode(ctx) {
       </div>
     </div>
     <div class="avm-stage">
-      <div class="avm-visual"><canvas id="avmCanvas" aria-hidden="true"></canvas><div class="avm-core"></div><span class="avm-deco avm-deco--one" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--two" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--three" aria-hidden="true">${voiceIcon(markIcon)}</span></div>
+      <div class="avm-visual"><canvas id="avmCanvas" aria-hidden="true"></canvas><div class="avm-core"></div><span class="avm-deco avm-deco--one" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--two" aria-hidden="true">${voiceIcon('sparkles')}</span><span class="avm-deco avm-deco--three" aria-hidden="true">${voiceAvatar(assistant)}</span></div>
       <p class="avm-caption" id="avmCaption">Tap the mic, speak, then tap again to send.</p>
       <p class="avm-error is-hidden" id="avmError" role="alert"></p>
       <audio class="avm-audio" id="avmAudio" controls preload="auto" hidden></audio>

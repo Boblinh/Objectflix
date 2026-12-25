@@ -1806,6 +1806,7 @@ h1 {
   width: 28px;
   height: 28px;
   border-radius: 50%;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.2);
   margin-left: -8px;
   border: 2px solid #e50914;
@@ -1816,15 +1817,22 @@ h1 {
 }
 
 .trigger-avatar .ui-icon,
-.tab-avatar .ui-icon,
 .msg-avatar .ui-icon {
   width: 16px;
   height: 16px;
 }
 
-.banner-icon .ui-icon {
-  width: 22px;
-  height: 22px;
+/* Assistant profile pictures fill their circular avatar containers. */
+.assistant-pfp {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* One's PFP shows the character small inside a cracked-void scene; zoom the centre so the face reads at avatar size. */
+.assistant-pfp--one {
+  transform: scale(2);
 }
 
 .assistant-trigger__label {
@@ -1908,7 +1916,14 @@ h1 {
 }
 
 .tab-avatar {
-  font-size: 1rem;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .assistant-close {
@@ -1954,7 +1969,14 @@ h1 {
 }
 
 .banner-icon {
-  font-size: 1.6rem;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .banner-text {
@@ -1998,6 +2020,7 @@ h1 {
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  overflow: hidden;
   display: grid;
   place-items: center;
   font-size: 0.9rem;
