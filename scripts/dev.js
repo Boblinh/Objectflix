@@ -12,6 +12,7 @@ createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const segments = pathname.split(/[\\/]/).filter(Boolean);
     if (segments.some((part) => part.startsWith('.')) || ['worker', 'node_modules', 'scripts'].includes(segments[0])) { response.writeHead(404).end(); return; }
+    if (segments.join('/').toLowerCase() === 'src/env.js') { response.writeHead(404).end(); return; }
     const target = resolve(root, segments.join(sep) || 'index.html');
     const extension = extname(target).toLowerCase();
     if (!target.startsWith(root) || !types[extension] || !(await stat(target)).isFile()) { response.writeHead(404).end(); return; }

@@ -10,6 +10,9 @@ import { oaakAI } from '../src/oaak_api.js';
 import { voiceAI } from '../src/voice_api.js';
 import { workersAI } from '../src/workers_ai_api.js';
 import { nvidiaAI } from '../src/nvidia_api.js';
+import { legacyAI } from '../src/legacy_ai_api.js';
+import { publicConfig } from '../src/public_config.js';
+import { argUnlock } from '../src/arg_unlock.js';
 import { profiles } from '../src/profiles_api.js';
 import { subtitleWorkshop } from '../src/subtitle_workshop.js';
 
@@ -75,7 +78,7 @@ export const app = new Hono()
   .route('/api/ai/oaak', oaakAI)
   .route('/api/ai/voice', voiceAI)
   .route('/api/ai/workers-ai', workersAI)
-  .route('/api/ai/nvidia', nvidiaAI)
+  .route('/api/ai/nvidia', nvidiaAI).route('/api/ai/legacy', legacyAI).route('/api', publicConfig).route('/api/arg', argUnlock)
   .route('/api/profiles', profiles).route('/api/subtitle-workshop', subtitleWorkshop);
 
 // Inserts a verified Google fixture and returns its bearer token alongside the stored user row.

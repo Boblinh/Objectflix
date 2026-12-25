@@ -36,7 +36,7 @@ const NVIDIA_PROVIDER = Object.freeze({
 
 window.OBJECTFLIX_CONFIG = Object.freeze({
   
-  apiBaseUrl: window.__OBJECTFLIX_ENV__?.OBJECTFLIX_API_BASE_URL || "https://objectflix-api.boblinh.workers.dev",
+  apiBaseUrl: window.OBJECTFLIX_PUBLIC_CONFIG?.apiBaseUrl || "https://objectflix-api.boblinh.workers.dev",
 
   
   
@@ -85,7 +85,7 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
     logoClicksRequired: 5,
     clickWindowMs: 4000,
     headerName: "x-objectflix-unlock",
-    secret: (window.__OBJECTFLIX_ENV__ && window.__OBJECTFLIX_ENV__.ARG_SECRET) || "flower-never-finds-peace",
+
     storageKey: "objectflix.argUnlocked",
     hiddenEpisodes: Object.freeze([
       Object.freeze({
@@ -106,14 +106,7 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
 
   ai: Object.freeze({
     // OAAK primary is retired in favour of server-side NVIDIA NIM (its key lacks access to the default model).
-    provider: (() => { const requested = String(window.__OBJECTFLIX_ENV__?.OBJECTFLIX_AI_PROVIDER || "").trim().toLowerCase(); return requested === "oaak" || !requested ? "nvidia" : requested; })(),
-    apiKey: (window.__OBJECTFLIX_ENV__ && window.__OBJECTFLIX_ENV__.GEMINI_API_KEY) || "",
-    apiKeys: Object.freeze(
-      ((window.__OBJECTFLIX_ENV__ && window.__OBJECTFLIX_ENV__.GEMINI_API_KEY) || "")
-        .split(",")
-        .map((k) => k.trim())
-        .filter(Boolean)
-    ),
+    provider: (() => { const requested = String(window.OBJECTFLIX_PUBLIC_CONFIG?.aiProvider || "").trim().toLowerCase(); return requested === "oaak" || !requested ? "nvidia" : requested; })(),
     models: Object.freeze([
       "gemini-3.7-flash",
       "gemini-3.6-flash",
@@ -140,8 +133,9 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       Object.freeze({
         id: "groq",
         name: "Groq",
-        baseUrl: "https://api.groq.com/openai/v1",
-        envKey: "GROQ_API_KEY",
+        serverSide: true,
+        protocol: "worker-legacy",
+        endpoint: "/api/ai/legacy/groq/chat",
         models: Object.freeze([
           "openai/gpt-oss-120b",
           "openai/gpt-oss-20b",
@@ -154,9 +148,9 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       Object.freeze({
         id: "ares",
         name: "Project Ares",
-        baseUrl: "https://api.projectares.ai",
-        envKey: "PROJECT_ARES_API_KEY",
-        protocol: "messages",
+        serverSide: true,
+        protocol: "worker-legacy",
+        endpoint: "/api/ai/legacy/ares/chat",
         models: Object.freeze([
           "gpt-5.6-luna",
           "gpt-5",
@@ -167,8 +161,9 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       Object.freeze({
         id: "callmissed",
         name: "CallMissed",
-        baseUrl: "https://api.callmissed.com/v1",
-        envKey: "CALLMISSED_API_KEY",
+        serverSide: true,
+        protocol: "worker-legacy",
+        endpoint: "/api/ai/legacy/callmissed/chat",
         models: Object.freeze([
           "gpt-5.6-luna",
           "kimi-k2.5",
@@ -178,8 +173,9 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       Object.freeze({
         id: "cerebras",
         name: "Cerebras",
-        baseUrl: "https://api.cerebras.ai/v1",
-        envKey: "CEREBRAS_API_KEY",
+        serverSide: true,
+        protocol: "worker-legacy",
+        endpoint: "/api/ai/legacy/cerebras/chat",
         models: Object.freeze([
           "llama-3.3-70b",
           "llama-3.1-8b",
@@ -188,8 +184,9 @@ window.OBJECTFLIX_CONFIG = Object.freeze({
       Object.freeze({
         id: "mistral",
         name: "Mistral",
-        baseUrl: "https://api.mistral.ai/v1",
-        envKey: "MISTRAL_API_KEY",
+        serverSide: true,
+        protocol: "worker-legacy",
+        endpoint: "/api/ai/legacy/mistral/chat",
         models: Object.freeze([
           "mistral-small-latest",
           "open-mistral-nemo",

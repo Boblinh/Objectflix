@@ -7,6 +7,14 @@ window.OBJECTFLIX_API = (() => {
   
   
   let unlocked = false;
+  let unlockToken = null, unlockExpires = 0, unlockPending = null;
+  async function getUnlockToken() {
+    if (unlockToken && unlockExpires > Date.now()/1000+10) return unlockToken;
+    if (!unlockPending) unlockPending = fetch(apiBaseUrl + '/api/arg/unlock', {method:'POST',cache:'no-store',signal:AbortSignal.timeout(requestTimeoutMs)})
+      .then(async res=>{const data=await res.json();if(!res.ok || !data.success) return null;unlockToken=data.token;unlockExpires=data.expiresAt;return unlockToken;})
+      .catch(()=>null).finally(()=>{unlockPending=null;});
+    return unlockPending;
+  }
 
   class ApiError extends Error {
     // Carries the HTTP status alongside a message for callers to branch on.
@@ -29,7 +37,7 @@ window.OBJECTFLIX_API = (() => {
     }
 
     const headers = { Accept: "application/json" };
-    if (unlocked) headers[arg.headerName] = arg.secret;
+    if (unlocked) { const token=await getUnlockToken(); if(token) headers[arg.headerName]=token; }
 
     try {
       const res = await fetch(`${apiBaseUrl}${path}`, {
@@ -108,6 +116,7 @@ window.OBJECTFLIX_API = (() => {
     // Enables or disables the configured ARG secret header on subsequent GET requests.
     setUnlocked(value) {
       unlocked = Boolean(value);
+      if (!unlocked) { unlockToken=null; unlockExpires=0; }
     },
 
     // Reports whether the ARG secret header is currently enabled.

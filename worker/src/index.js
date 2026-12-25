@@ -24,6 +24,9 @@ import { oaakAI } from "./oaak_api.js";
 import { voiceAI } from "./voice_api.js";
 import { workersAI } from "./workers_ai_api.js";
 import { nvidiaAI } from "./nvidia_api.js";
+import { publicConfig } from "./public_config.js";
+import { legacyAI } from "./legacy_ai_api.js";
+import { argUnlock } from "./arg_unlock.js";
 import { subtitleWorkshop } from "./subtitle_workshop.js";
 
 // Removes the media route prefix and decodes the remaining object key.
@@ -77,6 +80,9 @@ app.route("/api/ai/oaak", oaakAI);
 app.route("/api/ai/voice", voiceAI);
 app.route("/api/ai/workers-ai", workersAI);
 app.route("/api/ai/nvidia", nvidiaAI);
+app.route("/api", publicConfig);
+app.route("/api/ai/legacy", legacyAI);
+app.route("/api/arg", argUnlock);
 
  
  

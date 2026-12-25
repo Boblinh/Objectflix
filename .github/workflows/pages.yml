@@ -24,25 +24,23 @@ jobs:
         with:
           node-version: 20
 
-      - name: Generate src/env.js from secrets (empty if none set)
-        run: node scripts/gen-env.js
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          PROJECT_ARES_API_KEY: ${{ secrets.PROJECT_ARES_API_KEY }}
-          CALLMISSED_API_KEY: ${{ secrets.CALLMISSED_API_KEY }}
-          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
-          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
-          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
-          ARG_SECRET: ${{ secrets.ARG_SECRET }}
-
       - name: Stage site files
         run: |
           mkdir -p _site
           rsync -a \
             --exclude '.git/' \
             --exclude '_site/' \
+            --exclude 'src/env.js' \
+            --exclude '.env*' \
+            --exclude '.dev.vars*' \
+            --exclude '*.pem' \
+            --exclude '*.p12' \
+            --exclude '*.pfx' \
+            --exclude '*.pptx' \
+            --exclude '*.docx' \
+            --exclude 'worker/' \
+            --exclude 'production/' \
+            --exclude 'scripts/' \
             --exclude 'player-test.html' \
             --exclude 'player-test.js' \
             ./ _site/
