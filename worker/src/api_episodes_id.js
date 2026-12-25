@@ -6,7 +6,7 @@ import { displayEpisodeTitle } from "./episode_titles";
 import { getMediaUrl } from "./b2";
 
 const UNLOCK_HEADER = "x-objectflix-unlock";
-const UNLOCK_SECRET = "flower-never-finds-peace";
+import { validArgUnlock } from "./arg_unlock.js";
 
 export class GetEpisode extends OpenAPIRoute {
   schema = {
@@ -75,7 +75,7 @@ export class GetEpisode extends OpenAPIRoute {
     }
 
     
-    if (episode.hidden === 1 && c.req.header(UNLOCK_HEADER) !== UNLOCK_SECRET) {
+    if (episode.hidden === 1 && !(await validArgUnlock(c.env, c.req.header(UNLOCK_HEADER)))) {
       return c.json({ success: false, error: "Episode not found" }, 404);
     }
 

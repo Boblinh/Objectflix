@@ -70,81 +70,6 @@
   }
 
   
-  const AI_KEYS_KEY = 'objectflix_ai_keys';
-  const AI_KEY_INDEX_KEY = 'objectflix_ai_key_index';
-  const AI_PROVIDER_KEY_INDEX_PREFIX = 'objectflix_ai_key_idx_';
-
-  // Combines configured and browser-saved Gemini keys, including the older single-key setting.
-  function getAIKeys() {
-    const configKeys = window.OBJECTFLIX_CONFIG?.ai?.apiKeys || [];
-    let storedKeys = [];
-    try {
-      storedKeys = JSON.parse(localStorage.getItem(AI_KEYS_KEY) || '[]');
-      if (!Array.isArray(storedKeys)) storedKeys = [];
-    } catch {}
-    if (storedKeys.length === 0) {
-      const legacy = localStorage.getItem('objectflix_ai_key');
-      if (legacy) storedKeys = [legacy];
-    }
-    const all = [...configKeys];
-    for (const k of storedKeys) {
-      if (!all.includes(k)) all.push(k);
-    }
-    return all;
-  }
-
-  // Combines one fallback provider's environment and browser-saved API keys.
-  function getProviderKeys(provider) {
-    const env = window.__OBJECTFLIX_ENV__ || {};
-    const envRaw = env[provider.envKey] || '';
-    const configKeys = envRaw.split(',').map((k) => k.trim()).filter(Boolean);
-    let storedKeys = [];
-    try {
-      storedKeys = JSON.parse(localStorage.getItem(`${AI_KEYS_KEY}_${provider.id}`) || '[]');
-      if (!Array.isArray(storedKeys)) storedKeys = [];
-    } catch {}
-    const all = [...configKeys];
-    for (const k of storedKeys) {
-      if (!all.includes(k)) all.push(k);
-    }
-    return all;
-  }
-
-  // Reads the saved round-robin key position for one fallback provider.
-  function getProviderKeyIndex(providerId) {
-    try { return parseInt(localStorage.getItem(`${AI_PROVIDER_KEY_INDEX_PREFIX}${providerId}`), 10) || 0; } catch { return 0; }
-  }
-
-  // Saves the round-robin key position for one fallback provider.
-  function setProviderKeyIndex(providerId, i) {
-    try { localStorage.setItem(`${AI_PROVIDER_KEY_INDEX_PREFIX}${providerId}`, String(i)); } catch {}
-  }
-
-  // Reads the saved round-robin position for the primary AI key list.
-  function getCurrentKeyIndex() {
-    try { return parseInt(localStorage.getItem(AI_KEY_INDEX_KEY), 10) || 0; } catch { return 0; }
-  }
-
-  // Saves the round-robin position for the primary AI key list.
-  function setCurrentKeyIndex(i) {
-    try { localStorage.setItem(AI_KEY_INDEX_KEY, String(i)); } catch {}
-  }
-
-  // Advances the primary key rotation and returns the next configured key.
-  function cycleKey() {
-    const keys = getAIKeys();
-    if (keys.length <= 1) return keys[0] || null;
-    const idx = getCurrentKeyIndex();
-    const next = (idx + 1) % keys.length;
-    setCurrentKeyIndex(next);
-    debugLog(`[AI] Rotated to key index ${next} (of ${keys.length})`);
-    return keys[next];
-  }
-
-  
-  
-  
-
   // Escapes assistant text and converts the supported Markdown subset into chat HTML.
   function renderMarkdown(text) {
     if (!text) return '';
@@ -845,153 +770,24 @@ Accuracy rules (critical):
   
   
 
-  // Tries configured OpenAI-compatible models and keys, returning response text or null.
-  async function tryOpenAICompatible(apiMessages, baseUrl, keys, getKeyIndex, setKeyIndex, models) {
-    const modelList = Array.isArray(models) ? models : [models];
-    const deadKeys = new Set();
-    let keyIdx = getKeyIndex();
-
-    for (let i = 0; i < modelList.length; i++) {
-      const model = modelList[i];
-      let modelKeyAttempts = 0;
-
-      for (let attempt = 0; attempt < keys.length; attempt++) {
-        const apiKey = keys[keyIdx % keys.length];
-        const keyNum = keyIdx % keys.length;
-        if (deadKeys.has(keyNum)) { keyIdx++; continue; }
-
-        try {
-          debugLog(`[AI] Trying ${model} on ${baseUrl} with key index ${keyNum}...`);
-          const body = { model, messages: apiMessages };
-          if (/groq\.com/i.test(baseUrl) && /^openai\/gpt-oss/i.test(model)) {
-            body.tools = [{ type: 'browser_search' }];
-            body.reasoning_effort = 'low';
-          }
-          const res = await fetch(`${baseUrl}/chat/completions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${apiKey}`
-            },
-            body: JSON.stringify(body)
-          });
-
-          const data = await res.json();
-          if (res.ok && data.choices && data.choices[0]?.message?.content) {
-            debugLog(`[AI] ${model} succeeded on ${baseUrl}`);
-            debugLog(`[AI] Raw response:`, data);
-            setKeyIndex(keyNum);
-            return data.choices[0].message.content;
-          }
-
-          const status = res.status;
-          const errMsg = data.error?.message || `HTTP ${status}`;
-
-          if (isRetryableError(status, errMsg)) {
-            debugWarn(`[AI] ${model} retryable error on ${baseUrl} key ${keyNum}: ${errMsg}`);
-            deadKeys.add(keyNum);
-            keyIdx++;
-            modelKeyAttempts++;
-            continue;
-          }
-
-          console.error(`[AI] ${model} failed on ${baseUrl} key ${keyNum}: ${status} ${errMsg}`);
-        } catch (netErr) {
-          debugWarn(`[AI] ${model} network error on ${baseUrl}:`, netErr.message);
-        }
-
-        keyIdx++;
-        modelKeyAttempts++;
-      }
-
-      if (deadKeys.size >= keys.length) {
-        debugWarn(`[AI] All keys exhausted on ${baseUrl}, trying next provider`);
-        break;
-      }
-    }
-    return null;
+  // Call only authenticated Worker endpoints. No upstream API key is ever read by the browser.
+  async function tryWorkerLegacy(id, apiMessages, onText, preferLuna = false) {
+    const session = window.OBJECTFLIX_MEMBERSHIP?.session();
+    if (!session?.accessToken) return null;
+    try {
+      const res = await fetch(window.OBJECTFLIX_CONFIG.apiBaseUrl + '/api/ai/legacy/' + encodeURIComponent(id) + '/chat', {
+        method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.accessToken},
+        body:JSON.stringify({messages:apiMessages.slice(-24),preferLuna}),signal:AbortSignal.timeout(50000),
+      });
+      if(!res.ok) {await res.body?.cancel();return null;}
+      const data=await res.json();
+      const text=typeof data?.outputText==='string'?data.outputText:'';
+      if(!text.trim()) return null;
+      if(onText) onText(text);
+      return text;
+    } catch { return null; }
   }
 
-  // Identifies rate limits, server errors, and billing/quota messages worth retrying.
-  function isRetryableError(status, errMsg) {
-    if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) return true;
-    if (typeof errMsg === 'string' && /credit|billing|quota|plan|insufficient|payment/i.test(errMsg)) return true;
-    return false;
-  }
-
-  // Tries Anthropic-style message requests across configured models and keys, returning text or null.
-  async function tryMessagesProtocol(apiMessages, baseUrl, keys, getKeyIndex, setKeyIndex, models) {
-    const modelList = Array.isArray(models) ? models : [models];
-    const deadKeys = new Set();
-    let keyIdx = getKeyIndex();
-
-    let systemText = '';
-    const messages = [];
-    for (const m of apiMessages) {
-      if (m.role === 'system') {
-        systemText = systemText ? `${systemText}\n\n${m.content}` : m.content;
-      } else {
-        messages.push({ role: m.role, content: m.content });
-      }
-    }
-
-    for (let i = 0; i < modelList.length; i++) {
-      const model = modelList[i];
-
-      for (let attempt = 0; attempt < keys.length; attempt++) {
-        const apiKey = keys[keyIdx % keys.length];
-        const keyNum = keyIdx % keys.length;
-        if (deadKeys.has(keyNum)) { keyIdx++; continue; }
-
-        try {
-          debugLog(`[AI] Trying ${model} on ${baseUrl} (messages protocol) with key index ${keyNum}...`);
-          const body = { model, max_tokens: 4096, messages };
-          if (systemText) body.system = systemText;
-
-          const res = await fetch(`${baseUrl}/v1/messages`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': apiKey,
-              'anthropic-version': '2023-06-01',
-            },
-            body: JSON.stringify(body),
-          });
-
-          const data = await res.json();
-          if (res.ok && data.content && data.content[0]?.text) {
-            debugLog(`[AI] ${model} succeeded on ${baseUrl}`);
-            setKeyIndex(keyNum);
-            return data.content[0].text;
-          }
-
-          const status = data.error?.status || res.status;
-          const errMsg = data.error?.message || `HTTP ${res.status}`;
-
-          if (isRetryableError(status, errMsg)) {
-            debugWarn(`[AI] ${model} retryable error on ${baseUrl} key ${keyNum}: ${errMsg}`);
-            deadKeys.add(keyNum);
-            keyIdx++;
-            continue;
-          }
-
-          debugWarn(`[AI] ${model} failed on ${baseUrl}: ${status} ${errMsg}`);
-        } catch (netErr) {
-          debugWarn(`[AI] ${model} network error on ${baseUrl}:`, netErr.message);
-        }
-
-        keyIdx++;
-      }
-
-      if (deadKeys.size >= keys.length) {
-        debugWarn(`[AI] All keys exhausted on ${baseUrl}, trying next provider`);
-        break;
-      }
-    }
-    return null;
-  }
-
-  // Loads the shared OAAK catalogue once; the same file backs the Worker's model validation.
   let oaakCataloguePromise = null;
   function loadOaakCatalogue() {
     if (!oaakCataloguePromise) {
@@ -1238,25 +1034,11 @@ Accuracy rules (critical):
   async function requestAI(assistantId, message, context, onText, options = {}) {
     // Restrict all AI use for guests; answer in Firey or Leafy voice and never call a provider.
     if (isGuest()) return guestRestrictionMessage(assistantId).text;
-    const allKeys = getAIKeys();
     // Voice mode forces NVIDIA; it never silently switches provider.
     const provider = options.providerOverride || window.OBJECTFLIX_CONFIG?.ai?.provider || 'gemini';
     const session = window.OBJECTFLIX_MEMBERSHIP?.session();
     const oaakSelected = provider === 'oaak';
-    const models = window.OBJECTFLIX_CONFIG?.ai?.models || [
-      "gemini-3.7-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite"
-    ];
-
-    const configuredFallbacks = window.OBJECTFLIX_CONFIG?.ai?.fallbacks || [];
-    const hasFallback = oaakSelected ? Boolean(session) : configuredFallbacks.some((entry) => entry.serverSide ? Boolean(session) : getProviderKeys(entry).length > 0);
-    if (!oaakSelected && allKeys.length === 0 && !hasFallback) {
-      await new Promise((r) => setTimeout(r, 600));
-      return generateFallbackResponse(assistantId, message, context);
-    }
+    if (!session?.accessToken) return guestRestrictionMessage(assistantId).text;
 
     // Voice turns only: the model may mark delivery with Fish Audio S3 Pro emotion cues.
     // Text chat never receives this instruction, so chat replies stay cue-free.
@@ -1309,205 +1091,30 @@ Accuracy rules (critical):
       { role: 'user', content: message },
     ];
 
-    // Calls the primary provider, then eligible configured fallbacks, returning text or null.
+    // Explicit OAAK and Voice Mode keep their selected providers. Other requests can fail over safely.
     async function callAI(messages) {
-      if (oaakSelected) {
-        const apiMessages = [
-          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-          ...messages.map((m) => ({ role: m.role, content: m.content }))
-        ];
-        const model = await selectedOaakModel();
-        return await tryOAAK(apiMessages, onText, model);
-      }
-      if (provider === 'workers-ai') {
-        const apiMessages = [
-          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-          ...messages.map((m) => ({ role: m.role, content: m.content }))
-        ];
-        return await tryWorkersAI(apiMessages, onText);
-      }
-      if (provider === 'nvidia') {
-        const apiMessages = [
-          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-          ...messages.map((m) => ({ role: m.role, content: m.content }))
-        ];
-        return await tryNVIDIA(apiMessages, onText);
-      }
-      if (provider === 'azure') {
-        const result = await tryAzureResponses(azureMessages(messages), onText);
-        if (result) return result;
-      } else if (provider === 'gemini') {
-        const contents = [];
-        for (const h of messages) {
-          contents.push({
-            role: h.role === 'user' ? 'user' : 'model',
-            parts: [{ text: h.content }]
-          });
-        }
-
-        let keyIdx = getCurrentKeyIndex();
-
-        for (let i = 0; i < models.length; i++) {
-          const model = models[i];
-          let modelKeyAttempts = 0;
-          let modelStartIdx = keyIdx;
-
-          for (let attempt = 0; attempt < allKeys.length; attempt++) {
-            const apiKey = allKeys[keyIdx % allKeys.length];
-
-            try {
-              debugLog(`[AI] Trying ${model} with key index ${keyIdx % allKeys.length}...`);
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents,
-                  tools: [{ googleSearch: {} }]
-                })
-              });
-
-              const data = await res.json();
-              if (res.ok && data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
-                debugLog(`[AI] ${model} succeeded`);
-                debugLog(`[AI] Raw response:`, data);
-                setCurrentKeyIndex(keyIdx % allKeys.length);
-                return data.candidates[0].content.parts[0].text;
-              }
-
-              const status = res.status;
-              const errMsg = data.error?.message || `HTTP ${status}`;
-
-              if (status === 429 || status === 503) {
-                debugWarn(`[AI] ${model} rate-limited on key ${keyIdx % allKeys.length}: ${errMsg}`);
-                keyIdx++;
-                modelKeyAttempts++;
-                continue;
-              }
-
-              if (status === 400 || status === 401 || status === 403) {
-                console.error(`[AI] Permanent error on ${model} (key ${keyIdx % allKeys.length}, ${status}): ${errMsg}`);
-                keyIdx++;
-                modelKeyAttempts++;
-                continue;
-              }
-
-              debugWarn(`[AI] ${model} failed: ${status} ${errMsg}`);
-            } catch (netErr) {
-              debugWarn(`[AI] ${model} failed with network/timeout error:`, netErr.message);
-            }
-
-            keyIdx++;
-            modelKeyAttempts++;
-          }
-
-          if (modelKeyAttempts >= allKeys.length) {
-            debugWarn(`[AI] All keys failed on ${model}, trying next model`);
-          }
-        }
-      } else {
-        
-        const apiMessages = [
-          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-          ...messages.map((m) => ({ role: m.role, content: m.content }))
-        ];
-        const result = await tryOpenAICompatible(apiMessages, 'https://api.openai.com/v1', allKeys, getCurrentKeyIndex, setCurrentKeyIndex, models[0]);
-        if (result) return result;
-      }
-
-      
-      const fallbacks = window.OBJECTFLIX_CONFIG?.ai?.fallbacks || [];
-      const lastUserMsg = aiMessages.findLast((m) => m.role === 'user')?.content || '';
-      const wantsLuna = /\bgpt[\s-]*5\.?6[\s-]*luna\b/i.test(lastUserMsg) || /\bluna\b/i.test(lastUserMsg);
-
-      for (const fb of fallbacks) {
-        if (fb.protocol === 'oaak-chat') {
-          // Server-side OAAK fallback. Explicit OAAK selection is handled earlier and never reaches here.
-          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
-          try {
-            const apiMessages = [
-              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-              ...messages.map((m) => ({ role: m.role, content: m.content }))
-            ];
-            const model = await selectedOaakModel();
-            const result = await tryOAAK(apiMessages, onText, model);
-            if (result) return result;
-          } catch (e) {
-            // OAAK failure is logged and we move to the next provider; we never switch OAAK's model.
-            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
-          }
-          continue;
-        }
-        if (fb.protocol === 'workers-ai') {
-          // Server-side Workers AI fallback; the Worker selects the model.
-          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
-          try {
-            const apiMessages = [
-              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-              ...messages.map((m) => ({ role: m.role, content: m.content }))
-            ];
-            const result = await tryWorkersAI(apiMessages, onText);
-            if (result) return result;
-          } catch (e) {
-            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
-          }
-          continue;
-        }
-        if (fb.protocol === 'nvidia-chat') {
-          if (!session) { debugLog(`[AI] Skipping ${fb.name}: no signed-in session`); continue; }
-          try {
-            const apiMessages = [
-              { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-              ...messages.map((m) => ({ role: m.role, content: m.content }))
-            ];
-            const result = await tryNVIDIA(apiMessages, onText);
-            if (result) return result;
-          } catch (e) {
-            debugWarn(`[AI] ${fb.name} fallback unavailable:`, e?.code || e?.message || 'error');
-          }
-          continue;
-        }
-        if (fb.protocol === 'azure-responses') {
-          if (provider === 'azure' || wantsLuna) continue;
-          const result = await tryAzureResponses(azureMessages(messages), onText);
-          if (result) return result;
-          continue;
-        }
-        const fbKeys = getProviderKeys(fb);
-        if (fbKeys.length === 0) {
-          debugLog(`[AI] Skipping ${fb.name}: no API key configured`);
-          continue;
-        }
-        if (wantsLuna && fb.models && !fb.models.some((m) => /gpt[\s-]*5\.?6[\s-]*luna/i.test(m))) {
-          debugLog(`[AI] Skipping ${fb.name}: no gpt-5.6-luna support`);
-          continue;
-        }
-        const apiMessages = [
-          { role: 'system', content: `${systemPrompt}\n\n${contextStr}` },
-          ...messages.map((m) => ({ role: m.role, content: m.content }))
-        ];
-
-        let result;
-        if (fb.protocol === 'messages') {
-          result = await tryMessagesProtocol(
-            apiMessages, fb.baseUrl, fbKeys,
-            () => getProviderKeyIndex(fb.id),
-            (i) => setProviderKeyIndex(fb.id, i),
-            fb.models
-          );
-        } else {
-          result = await tryOpenAICompatible(
-            apiMessages, fb.baseUrl, fbKeys,
-            () => getProviderKeyIndex(fb.id),
-            (i) => setProviderKeyIndex(fb.id, i),
-            fb.models
-          );
-        }
-        if (result) return result;
+      const prepared=azureMessages(messages);
+      if (oaakSelected) return await tryOAAK(prepared,onText,await selectedOaakModel());
+      if (options.providerOverride === 'nvidia') return await tryNVIDIA(prepared,onText);
+      if (provider === 'workers-ai') return await tryWorkersAI(prepared,onText);
+      const wantsLuna=/\bgpt[\s-]*5\.?6[\s-]*luna\b/i.test(message)||/\bluna\b/i.test(message);
+      const attempt=async id=>{
+        if(id==='azure')return await tryAzureResponses(prepared,onText);
+        if(id==='nvidia')return await tryNVIDIA(prepared,onText);
+        if(id==='workers-ai')return await tryWorkersAI(prepared,onText);
+        if(id==='oaak')return await tryOAAK(prepared,onText,await selectedOaakModel());
+        if(['gemini','groq','ares','callmissed','cerebras','mistral'].includes(id))return await tryWorkerLegacy(id,prepared,onText,wantsLuna);
+        return null;
+      };
+      const configured=window.OBJECTFLIX_CONFIG?.ai?.fallbacks||[];
+      const ids=[provider,...configured.filter(f=>!wantsLuna||!f.models||f.models.some(m=>/gpt[\s-]*5\.?6[\s-]*luna/i.test(m))).map(f=>f.id),'gemini'];
+      for(const id of new Set(ids)){
+        try {const result=await attempt(id);if(result)return result;}
+        catch(error){debugWarn('[AI] Worker provider unavailable:',id,error?.code||'error');}
       }
       return null;
     }
 
-    
     const aiMessages = [];
     const previousTurns = history.at(-1)?.role === 'user' && history.at(-1)?.content === message ? history.slice(0, -1) : history;
     for (const h of previousTurns.slice(-Math.min(contextLimit, 20))) {

@@ -6,12 +6,10 @@
 
 import { isFirebaseConfigured, getFirebase } from './firebase.js';
 
-const ENV = window.__OBJECTFLIX_ENV__ || {};
 const CONFIG = window.OBJECTFLIX_CONFIG || {};
 const FIREBASE_AUTH_ENDPOINT = `${CONFIG.apiBaseUrl || ''}/api/auth/firebase`;
 const DISCORD_AUTH_ENDPOINT = `${CONFIG.apiBaseUrl || ''}/api/auth/discord`;
 const DISCORD_CONFIG = {
-  clientId: ENV.DISCORD_CLIENT_ID || 'PASTE_DISCORD_CLIENT_ID',
   redirectUri: window.location.origin + window.location.pathname,
 };
 
@@ -227,10 +225,16 @@ export const Auth = {
   },
 
   // Starts Discord OAuth with a one-time state value to protect the callback.
-  handleDiscordLogin() {
-    const { clientId, redirectUri } = DISCORD_CONFIG;
-    if (!clientId || clientId.startsWith('PASTE_')) {
-      this.showError('Discord login is not configured yet. Add your Discord Client ID first.');
+  async handleDiscordLogin() {
+    const { redirectUri } = DISCORD_CONFIG;
+    let clientId;
+    try {
+      const res = await fetch(CONFIG.apiBaseUrl + '/api/auth/config', {cache:'no-store',signal:AbortSignal.timeout(10000)});
+      const data = await res.json();
+      if (!res.ok || !data.success || !/^\d{17,22}$/.test(data.discordClientId)) throw new Error('Discord is not configured');
+      clientId = data.discordClientId;
+    } catch {
+      this.showError('Discord sign-in is temporarily unavailable. Check the Worker configuration.');
       return;
     }
 
